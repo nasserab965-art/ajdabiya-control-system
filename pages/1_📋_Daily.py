@@ -3,6 +3,7 @@
 + المقارنة السنوية (Year-over-Year)
 + الحزمة السريعة: Daily Digest + KPI + Health + WoW + Validation + Anomalies
 """
+
 import sys
 import os
 import platform
