@@ -61,6 +61,27 @@ st.set_page_config(page_title="الخطوط والمحطات", page_icon="🗺�
 
 # تطبيق التنسيقات المشتركة (RTL وغيره)
 apply_common_css()
+
+# ═══════════════════════════════════════════════════════════
+# 🖼️ الإطار الجمالي للصفحة
+# ═══════════════════════════════════════════════════════════
+st.markdown("""
+<style>
+    [data-testid="stAppViewContainer"] {
+        background-color: #f4f6f9;
+    }
+    .block-container {
+        background-color: #ffffff;
+        border: 2px solid #1f77b4;
+        border-radius: 15px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+        margin-top: 2rem !important;
+        margin-bottom: 2rem !important;
+        padding: 2rem !important;
+    }
+</style>
+""", unsafe_allow_html=True)
+
 st.markdown("""
 <style>
     .js-plotly-plot .plotly .xtick text,
