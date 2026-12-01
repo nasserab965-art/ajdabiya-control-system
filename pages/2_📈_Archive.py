@@ -1,15 +1,17 @@
 """
 الصفحة 2: أرشيف القراءات 2030 → 2025
-نسخة نظيفة (تمت إزالة الحزمة السريعة والتحليل المتقدم)
++ إحصائيات ملخصة + تصفية + اكتمال بيانات + مقارنة موحّدة (Overlay)
 """
 import streamlit as st
 import os
 import sys
 import pandas as pd
+import numpy as np
 import sqlite3
 import plotly.graph_objects as go
 import time
 import io
+import calendar
 from datetime import datetime
 
 # حماية الصفحة
@@ -115,7 +117,6 @@ def sync_all_excel_to_db():
     return True, "✅ تم التحديث:\n" + "\n".join(updated)
 
 def df_to_excel_bytes(sheets: dict) -> bytes:
-    """تحويل قاموس {اسم_الورقة: DataFrame} إلى ملف Excel في الذاكرة."""
     buffer = io.BytesIO()
     with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
         for sheet_name, sheet_df in sheets.items():
@@ -124,7 +125,6 @@ def df_to_excel_bytes(sheets: dict) -> bytes:
     return buffer.getvalue()
 
 def format_date_column(df, col_name):
-    """تحويل العمود إلى تاريخ فقط بدون وقت إن كان datetime."""
     if col_name in df.columns:
         try:
             df[col_name] = pd.to_datetime(df[col_name], errors="coerce").dt.date
@@ -132,8 +132,78 @@ def format_date_column(df, col_name):
             pass
     return df
 
+# ═══════════════════════════════════════════════════════════
+# 🧠 دوال التحليل الجديدة (الأفكار الأربعة)
+# ═══════════════════════════════════════════════════════════
+def get_date_col(df):
+    for col in df.columns:
+        if 'اليوم' in str(col) or 'تاريخ' in str(col) or 'date' in str(col).lower():
+            return col
+    return None
+
+def filter_by_period(df, month=None, season=None):
+    date_col = get_date_col(df)
+    if not date_col:
+        return df
+    d = pd.to_datetime(df[date_col], errors='coerce')
+    if month and month != "الكل":
+        try:
+            mask = d.dt.month == int(month)
+            return df[mask].copy()
+        except Exception:
+            pass
+    if season and season != "الكل":
+        seasons = {
+            "🌸 الربيع": [3, 4, 5],
+            "☀️ الصيف": [6, 7, 8],
+            "🍂 الخريف": [9, 10, 11],
+            "❄️ الشتاء": [12, 1, 2],
+        }
+        if season in seasons:
+            mask = d.dt.month.isin(seasons[season])
+            return df[mask].copy()
+    return df
+
+def compute_completeness(df, year):
+    date_col = get_date_col(df)
+    if not date_col:
+        return 0, 0, 0
+    d = pd.to_datetime(df[date_col], errors='coerce').dropna()
+    if d.empty:
+        return 0, 0, 0
+    total_days = 366 if calendar.isleap(year) else 365
+    existing = d.dt.date.nunique()
+    pct = (existing / total_days) * 100
+    return existing, total_days, pct
+
+def build_yearly_stats(years_data, y_cols):
+    rows = []
+    for year in sorted(years_data.keys()):
+        df = years_data[year]
+        existing, total, pct = compute_completeness(df, year)
+        row = {
+            'السنة': year,
+            'صفوف': len(df),
+            'أيام مسجلة': existing,
+            'اكتمال %': round(pct, 1),
+        }
+        for col in y_cols:
+            if col in df.columns:
+                s = pd.to_numeric(df[col], errors='coerce').dropna()
+                if not s.empty:
+                    row[f'{col} (متوسط)'] = s.mean()
+                    row[f'{col} (إجمالي)'] = s.sum()
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+def render_completeness_badge(existing, total, pct):
+    if pct >= 95:   color, icon = "#2ca02c", "✅"
+    elif pct >= 80: color, icon = "#f0ad4e", "🟡"
+    else:           color, icon = "#d9534f", "🔴"
+    return f"<span style='color:{color};font-weight:bold;'>{icon} {existing}/{total} ({pct:.0f}%)</span>"
+
 # ─────────────────────────────────────────────────────────────
-# الشريط الجانبي
+# الشريط الجانبي (إدارة البيانات فقط)
 # ─────────────────────────────────────────────────────────────
 with st.sidebar:
     st.markdown("### ⚙️ إدارة البيانات")
@@ -231,6 +301,39 @@ with col2:
         key="y_cols_multi"
     )
 
+# ═══════════════════════════════════════════════════════════
+# 🎛️ خيارات العرض والتحليل (في الصفحة الرئيسية)
+# ═══════════════════════════════════════════════════════════
+with st.expander("🎛️ خيارات العرض والتحليل (اضغط للفتح)", expanded=False):
+    
+    display_mode = st.radio(
+        "طريقة العرض:",
+        options=["📊 منفصل (لكل سنة)", "🔗 مقارنة موحّدة (Overlay)"],
+        index=0,
+        key="display_mode_radio",
+        horizontal=True,
+    )
+    
+    st.markdown("---")
+    
+    c1, c2 = st.columns(2)
+    with c1:
+        month_filter = st.selectbox(
+            "📅 الشهر:",
+            options=["الكل"] + [str(i) for i in range(1, 13)],
+            index=0,
+            key="month_filter_select",
+        )
+    with c2:
+        season_filter = st.selectbox(
+            "🍂 الفصل:",
+            options=["الكل", "🌸 الربيع", "☀️ الصيف", "🍂 الخريف", "❄️ الشتاء"],
+            index=0,
+            key="season_filter_select",
+        )
+
+st.markdown("---")
+
 # ─────────────────────────────────────────────────────────────
 # 3. اختيار الأعوام
 # ─────────────────────────────────────────────────────────────
@@ -248,6 +351,45 @@ for i, y in enumerate(available_years):
         
         if st.checkbox(f"{y} ({valid_rows} صف)", value=is_checked, key=f"show_year_{y}"):
             visible_years.append(y)
+
+# ═══════════════════════════════════════════════════════════
+# 📊 جدول الإحصائيات الملخصة لكل سنة (الفكرة 1 + 3)
+# ═══════════════════════════════════════════════════════════
+st.markdown("---")
+st.markdown("### 📊 ملخص إحصائيات السنوات")
+
+if y_cols and visible_years:
+    stats_df = build_yearly_stats(
+        {y: years_data[y] for y in visible_years},
+        y_cols[:3] if len(y_cols) > 3 else y_cols,
+    )
+
+    if len(stats_df) > 1 and 'صفوف' in stats_df.columns:
+        stats_df['تغير الصفوف %'] = stats_df['صفوف'].pct_change().mul(100).round(1)
+
+    fmt_dict = {'اكتمال %': '{:.1f}%'}
+    for c in stats_df.columns:
+        if '(متوسط)' in c or '(إجمالي)' in c:
+            fmt_dict[c] = '{:,.2f}'
+    if 'تغير الصفوف %' in stats_df.columns:
+        fmt_dict['تغير الصفوف %'] = '{:+.1f}%'
+
+    st.dataframe(
+        stats_df.style.format(fmt_dict, na_rep='—')
+        .set_properties(**{'text-align': 'center'})
+        .set_table_styles([dict(selector='th', props=[('text-align', 'center')])]),
+        use_container_width=True,
+        hide_index=True,
+    )
+
+    low_completeness = stats_df[stats_df['اكتمال %'] < 80]
+    if not low_completeness.empty:
+        st.warning(
+            "⚠️ سنوات باكتمال منخفض (< 80%): "
+            + ", ".join(low_completeness['السنة'].astype(str).tolist())
+        )
+else:
+    st.info("👆 اختر الأعمدة والأعوام أولاً لعرض الإحصائيات.")
 
 # ─────────────────────────────────────────────────────────────
 # 4. إعدادات المحاور
@@ -295,101 +437,165 @@ if not visible_years:
     st.stop()
 
 # ─────────────────────────────────────────────────────────────
-# 5. الرسم البياني
+# 5. الرسم البياني (الفكرة 2 + 4)
 # ─────────────────────────────────────────────────────────────
 st.markdown("---")
-COLORS = ['#1f77b4', '#2ca02c', '#ff7f0e', '#9467bd', '#d62728', '#17becf', '#e377c2', '#8c564b']
 
-final_x_title = custom_x_title if custom_x_title.strip() else x_axis
-final_y_title = custom_y_title if custom_y_title.strip() else "القيمة"
-
+filtered_years = {}
 for y in visible_years:
-    df = years_data[y]
-    if df[y_cols].dropna(how='all').empty: continue
-        
-    st.markdown(
-    f"<h2 style='font-size: 28px; color: {'#2ca02c' if y == default_selected_year else '#1f77b4'}; margin-bottom: 15px; text-shadow: 1px 1px 2px rgba(0,0,0,0.1);'>"
-    f"{'🟢' if y == default_selected_year else '🔵'} {y}"
-    f"</h2>", 
-    unsafe_allow_html=True
-     )
-    
-    fig = go.Figure()
-    
-    for i, col in enumerate(y_cols):
-        if col not in df.columns: continue
-        color = COLORS[i % len(COLORS)]
-        
-        fig.add_trace(go.Scatter(
-            x=df[x_axis] if x_axis in df.columns else df.index,
-            y=df[col], 
-            mode='lines+markers', 
-            name=f"{col} ({y})",
-            line=dict(color=color, width=3, shape='spline'),
-            marker=dict(size=7, color=color, line=dict(width=1, color='white')),
-            fill='tozeroy',
-            fillcolor=f'rgba({int(color[1:3], 16)}, {int(color[3:5], 16)}, {int(color[5:7], 16)}, 0.1)',
-            connectgaps=False,
-            hovertemplate="<b>%{y:,.2f}</b><br>%{x}<extra></extra>"
-        ))
-        
-    fig.update_layout(
-        height=450, 
-        hovermode='x unified',
-        plot_bgcolor='rgba(250,250,252,1)', 
-        paper_bgcolor='rgba(255,255,255,1)',
-        xaxis_title=dict(text=final_x_title, font=dict(size=title_font, color='#333')),
-        yaxis_title=dict(text=final_y_title, font=dict(size=title_font, color='#333')),
-        legend=dict(
-            orientation="h", yanchor="bottom", y=1.05, xanchor="center", x=0.5, 
-            bgcolor='rgba(255,255,255,0.8)', bordercolor='rgba(0,0,0,0.1)', borderwidth=1
-        ),
-        margin=dict(l=20, r=20, t=50, b=20),
-        
-        yaxis=dict(
-            range=[y_min_custom, y_max_custom],
-            showgrid=show_grid, 
-            gridcolor='rgba(0,0,0,0.08)',
-            gridwidth=1,
-            griddash='dot',
-            zeroline=True,
-            zerolinecolor='rgba(0,0,0,0.2)',
-            zerolinewidth=2,
-            tickfont=dict(size=tick_font, color='#444'),
-            tickformat=',.0f', 
-            title_font=dict(size=title_font, color='#333'),
-            showline=True,
-            linewidth=2,
-            linecolor='rgba(0,0,0,0.2)'
-        ),
-        xaxis=dict(
-            showgrid=show_grid, 
-            gridcolor='rgba(0,0,0,0.08)', 
-            gridwidth=1,
-            griddash='dot',
-            tickfont=dict(size=tick_font, color='#444'), 
-            showspikes=True, spikemode="across", spikesnap="cursor", spikedash="dot", spikecolor="gray", spikethickness=1,
-            showline=True,
-            linewidth=2,
-            linecolor='rgba(0,0,0,0.2)'
-        ),
-        hoverlabel=dict(bgcolor="white", font_size=14, font_family="Arial")
+    filtered_years[y] = filter_by_period(
+        years_data[y],
+        month=month_filter if month_filter != "الكل" else None,
+        season=season_filter if season_filter != "الكل" else None,
     )
-    
-    try: 
-        fig.update_xaxes(type='date')
-    except Exception: 
-        pass
-        
-    st.plotly_chart(
-        fig, 
-        use_container_width=True, 
-        key=f"chart_year_{y}",
-        config={'displayModeBar': True, 'toImageButtonOptions': {'format': 'png', 'filename': f'Archive_{y}', 'scale': 2}}
-    )
+
+has_any = False
+for df in filtered_years.values():
+    cols_present = [c for c in y_cols if c in df.columns]
+    if cols_present and not df.dropna(how='all', subset=cols_present).empty:
+        has_any = True
+        break
+
+if not has_any:
+    st.warning("⚠️ لا توجد بيانات في الفترة المحددة.")
+else:
+    COLORS = ['#1f77b4', '#2ca02c', '#ff7f0e', '#9467bd', '#d62728', '#17becf', '#e377c2', '#8c564b']
+    YEAR_COLORS = {
+        2025: '#1f77b4', 2026: '#2ca02c', 2027: '#ff7f0e',
+        2028: '#9467bd', 2029: '#d62728', 2030: '#17becf',
+    }
+
+    final_x_title = custom_x_title if custom_x_title.strip() else x_axis
+    final_y_title = custom_y_title if custom_y_title.strip() else "القيمة"
+
+    # 🅰️ وضع Overlay (الفكرة 4)
+    if display_mode == "🔗 مقارنة موحّدة (Overlay)":
+        fig_overlay = go.Figure()
+
+        for y in sorted(filtered_years.keys()):
+            df = filtered_years[y]
+            date_col = get_date_col(df)
+            if not date_col or df.empty:
+                continue
+
+            for i, col in enumerate(y_cols):
+                if col not in df.columns:
+                    continue
+
+                trace_name = f"{col} — {y}"
+                color = YEAR_COLORS.get(y, COLORS[i % len(COLORS)])
+                dash = 'solid' if i == 0 else 'dash' if i == 1 else 'dot'
+
+                fig_overlay.add_trace(go.Scatter(
+                    x=df[date_col],
+                    y=pd.to_numeric(df[col], errors='coerce'),
+                    mode='lines+markers',
+                    name=trace_name,
+                    line=dict(color=color, width=2.5, dash=dash),
+                    marker=dict(size=5, color=color),
+                    hovertemplate=f"<b>{trace_name}</b><br>%{{x}}<br>%{{y:,.2f}}<extra></extra>",
+                ))
+
+        fig_overlay.update_layout(
+            height=550,
+            hovermode='x unified',
+            plot_bgcolor='rgba(250,250,252,1)',
+            paper_bgcolor='rgba(255,255,255,1)',
+            title=dict(text=f"🔗 مقارنة موحّدة — {len(filtered_years)} سنة", font=dict(size=18, color='#333'), x=0.5),
+            xaxis_title=dict(text=final_x_title, font=dict(size=title_font, color='#333')),
+            yaxis_title=dict(text=final_y_title, font=dict(size=title_font, color='#333')),
+            legend=dict(orientation="h", yanchor="bottom", y=1.05, xanchor="center", x=0.5),
+            margin=dict(l=20, r=20, t=70, b=20),
+            yaxis=dict(
+                range=[y_min_custom, y_max_custom],
+                showgrid=show_grid,
+                gridcolor='rgba(0,0,0,0.08)',
+                tickfont=dict(size=tick_font, color='#444'),
+            ),
+            xaxis=dict(
+                showgrid=show_grid,
+                gridcolor='rgba(0,0,0,0.08)',
+                tickfont=dict(size=tick_font, color='#444'),
+            ),
+        )
+
+        st.plotly_chart(
+            fig_overlay,
+            use_container_width=True,
+            key="chart_overlay",
+            config={'displayModeBar': True, 'toImageButtonOptions': {'format': 'png', 'filename': 'Archive_Overlay', 'scale': 2}},
+        )
+
+    # 🅱️ وضع منفصل
+    else:
+        for y in sorted(filtered_years.keys()):
+            df = filtered_years[y]
+            date_col = get_date_col(df)
+            if not date_col or df[[c for c in y_cols if c in df.columns]].dropna(how='all').empty:
+                continue
+
+            existing, total, pct = compute_completeness(df, y)
+            badge = render_completeness_badge(existing, total, pct)
+
+            st.markdown(
+                f"<h2 style='font-size: 26px; color: {'#2ca02c' if y == default_selected_year else '#1f77b4'}; margin-bottom: 10px;'>"
+                f"{'🟢' if y == default_selected_year else '🔵'} {y} — {badge}"
+                f"</h2>",
+                unsafe_allow_html=True
+            )
+
+            fig = go.Figure()
+
+            for i, col in enumerate(y_cols):
+                if col not in df.columns:
+                    continue
+                color = COLORS[i % len(COLORS)]
+                
+                fig.add_trace(go.Scatter(
+                    x=df[date_col],
+                    y=pd.to_numeric(df[col], errors='coerce'),
+                    mode='lines+markers',
+                    name=f"{col} ({y})",
+                    line=dict(color=color, width=3, shape='spline'),
+                    marker=dict(size=7, color=color, line=dict(width=1, color='white')),
+                    fill='tozeroy',
+                    fillcolor=f'rgba({int(color[1:3], 16)}, {int(color[3:5], 16)}, {int(color[5:7], 16)}, 0.1)',
+                    hovertemplate="<b>%{y:,.2f}</b><br>%{x}<extra></extra>",
+                ))
+
+            fig.update_layout(
+                height=450,
+                hovermode='x unified',
+                plot_bgcolor='rgba(250,250,252,1)',
+                paper_bgcolor='rgba(255,255,255,1)',
+                xaxis_title=dict(text=final_x_title, font=dict(size=title_font, color='#333')),
+                yaxis_title=dict(text=final_y_title, font=dict(size=title_font, color='#333')),
+                legend=dict(orientation="h", yanchor="bottom", y=1.05, xanchor="center", x=0.5),
+                margin=dict(l=20, r=20, t=50, b=20),
+                yaxis=dict(
+                    range=[y_min_custom, y_max_custom],
+                    showgrid=show_grid,
+                    gridcolor='rgba(0,0,0,0.08)',
+                    tickfont=dict(size=tick_font, color='#444'),
+                    tickformat=',.0f',
+                ),
+                xaxis=dict(
+                    showgrid=show_grid,
+                    gridcolor='rgba(0,0,0,0.08)',
+                    tickfont=dict(size=tick_font, color='#444'),
+                    showspikes=True, spikemode="across", spikesnap="cursor",
+                ),
+            )
+
+            st.plotly_chart(
+                fig,
+                use_container_width=True,
+                key=f"chart_year_{y}",
+                config={'displayModeBar': True, 'toImageButtonOptions': {'format': 'png', 'filename': f'Archive_{y}', 'scale': 2}}
+            )
 
 # ═══════════════════════════════════════════════════════════
-# 📋 جدول القراءات المختارة (منفصل لكل عام) + تحميل CSV/Excel
+# 📋 جدول القراءات المختارة (مخفي افتراضياً)
 # ═══════════════════════════════════════════════════════════
 st.markdown("---")
 
@@ -398,23 +604,24 @@ with st.expander("📋 عرض/إخفاء جدول القراءات المختا�
     export_sheets = {}
     any_table = False
 
-    for y in visible_years:
-        df = years_data[y]
+    for y in sorted(filtered_years.keys()):
+        df = filtered_years[y]
         cols_present = [c for c in y_cols if c in df.columns]
         if not cols_present:
             continue
 
-        if x_axis in df.columns:
-            show_df = df[[x_axis] + cols_present].copy()
+        date_col = get_date_col(df)
+        if date_col:
+            show_df = df[[date_col] + cols_present].copy()
         else:
             show_df = df[cols_present].copy()
-            
-        show_df = show_df.dropna(how="all", subset=cols_present)
 
+        show_df = show_df.dropna(how="all", subset=cols_present)
         if show_df.empty:
             continue
-            
-        show_df = format_date_column(show_df, x_axis)
+
+        if date_col:
+            show_df = format_date_column(show_df, date_col)
 
         any_table = True
         export_sheets[str(y)] = show_df
@@ -424,7 +631,7 @@ with st.expander("📋 عرض/إخفاء جدول القراءات المختا�
             show_df,
             use_container_width=True,
             height=min(400, 40 + 35 * len(show_df)),
-            hide_index=True
+            hide_index=True,
         )
 
     if any_table:
@@ -438,7 +645,7 @@ with st.expander("📋 عرض/إخفاء جدول القراءات المختا�
                 file_name=f"archive_{first_year}_{datetime.now():%Y%m%d_%H%M}.csv",
                 mime="text/csv",
                 use_container_width=True,
-                key="dl_csv_separate"
+                key="dl_csv_separate",
             )
         with dl_col2:
             st.download_button(
@@ -447,7 +654,7 @@ with st.expander("📋 عرض/إخفاء جدول القراءات المختا�
                 file_name=f"archive_readings_{datetime.now():%Y%m%d_%H%M}.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 use_container_width=True,
-                key="dl_xlsx_separate"
+                key="dl_xlsx_separate",
             )
     else:
         st.info("لا توجد بيانات لعرضها في الجداول.")
