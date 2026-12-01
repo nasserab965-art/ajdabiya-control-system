@@ -1,6 +1,7 @@
 """
 الصفحة 2: أرشيف القراءات 2030 → 2025
 + إحصائيات ملخصة + تصفية + اكتمال بيانات + مقارنة موحّدة (Overlay)
++ إطار جمالي حول الصفحة
 """
 import streamlit as st
 import os
@@ -50,13 +51,36 @@ st.title("📈 أرشيف القراءات 2030 → 2025 م")
 
 st.markdown("""
 <style>
+    /* تنسيق العناوين والخطوط */
     h3 { font-size: 1.6rem !important; font-weight: bold !important; }
     div[data-baseweb="select"] > div { font-size: 18px !important; }
     .stCheckbox label span { font-size: 18px !important; font-weight: bold !important; }
     [data-testid="stSidebar"] h3 { font-size: 1.4rem !important; }
     button p { font-size: 16px !important; }
-    .block-container { padding-left: 2rem !important; padding-right: 2rem !important; max-width: 95% !important; }
 
+    /* ═══════════════════════════════════════════════════════════
+       🖼️ الإطار الجمالي للصفحة
+       ═══════════════════════════════════════════════════════════ */
+    [data-testid="stAppViewContainer"] {
+        background-color: #f4f6f9;
+    }
+
+    .block-container {
+        padding-left: 2rem !important; 
+        padding-right: 2rem !important; 
+        padding-top: 2rem !important;
+        padding-bottom: 2rem !important;
+        max-width: 95% !important; 
+        
+        background-color: #ffffff; 
+        border: 2px solid #1f77b4;
+        border-radius: 15px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+        margin-top: 2rem !important;
+        margin-bottom: 2rem !important;
+    }
+
+    /* تكبير أيقونات شريط أدوات Plotly */
     .modebar-container .modebar-btn svg { width: 26px !important; height: 26px !important; }
     .modebar-container .modebar-btn { padding: 6px !important; }
     .modebar-group { padding: 4px !important; }
@@ -133,7 +157,7 @@ def format_date_column(df, col_name):
     return df
 
 # ═══════════════════════════════════════════════════════════
-# 🧠 دوال التحليل الجديدة (الأفكار الأربعة)
+# 🧠 دوال التحليل
 # ═══════════════════════════════════════════════════════════
 def get_date_col(df):
     for col in df.columns:
@@ -353,7 +377,7 @@ for i, y in enumerate(available_years):
             visible_years.append(y)
 
 # ═══════════════════════════════════════════════════════════
-# 📊 جدول الإحصائيات الملخصة لكل سنة (الفكرة 1 + 3)
+# 📊 جدول الإحصائيات الملخصة لكل سنة
 # ═══════════════════════════════════════════════════════════
 st.markdown("---")
 st.markdown("### 📊 ملخص إحصائيات السنوات")
@@ -437,7 +461,7 @@ if not visible_years:
     st.stop()
 
 # ─────────────────────────────────────────────────────────────
-# 5. الرسم البياني (الفكرة 2 + 4)
+# 5. الرسم البياني
 # ─────────────────────────────────────────────────────────────
 st.markdown("---")
 
@@ -468,7 +492,6 @@ else:
     final_x_title = custom_x_title if custom_x_title.strip() else x_axis
     final_y_title = custom_y_title if custom_y_title.strip() else "القيمة"
 
-    # 🅰️ وضع Overlay (الفكرة 4)
     if display_mode == "🔗 مقارنة موحّدة (Overlay)":
         fig_overlay = go.Figure()
 
@@ -526,7 +549,6 @@ else:
             config={'displayModeBar': True, 'toImageButtonOptions': {'format': 'png', 'filename': 'Archive_Overlay', 'scale': 2}},
         )
 
-    # 🅱️ وضع منفصل
     else:
         for y in sorted(filtered_years.keys()):
             df = filtered_years[y]
