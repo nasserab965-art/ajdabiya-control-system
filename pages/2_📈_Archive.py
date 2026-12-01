@@ -2,6 +2,7 @@
 الصفحة 2: أرشيف القراءات 2030 → 2025
 + الحزمة السريعة: إحصائيات + تصفية + اكتمال + Overlay + شذوذ + Baseline
 + حزمة التحليل المتقدم: Heatmap + MA + Forecast + تفاصيل الشذوذ
++ نقل الخيارات إلى أعلى الصفحة الرئيسية
 """
 import streamlit as st
 import os
@@ -270,7 +271,7 @@ def anomaly_details(series, z_thresh=3.0):
 
 
 # ─────────────────────────────────────────────────────────────
-# الشريط الجانبي
+# الشريط الجانبي (إدارة البيانات فقط)
 # ─────────────────────────────────────────────────────────────
 with st.sidebar:
     st.markdown("### ⚙️ إدارة البيانات")
@@ -304,94 +305,6 @@ with st.sidebar:
             conn.close()
         except Exception as e:
             st.error(f"خطأ: {e}")
-
-    st.markdown("---")
-    st.markdown("### 🎛️ خيارات العرض")
-
-    display_mode = st.radio(
-        "طريقة العرض:",
-        options=["📊 منفصل (لكل سنة)", "🔗 مقارنة موحّدة (Overlay)"],
-        index=0,
-        key="display_mode_radio",
-    )
-
-    st.markdown("---")
-    st.markdown("### 📅 تصفية الفترة")
-
-    month_filter = st.selectbox(
-        "الشهر:",
-        options=["الكل"] + [str(i) for i in range(1, 13)],
-        index=0,
-        key="month_filter_select",
-    )
-
-    season_filter = st.selectbox(
-        "الفصل:",
-        options=["الكل", "🌸 الربيع", "☀️ الصيف", "🍂 الخريف", "❄️ الشتاء"],
-        index=0,
-        key="season_filter_select",
-    )
-
-    st.markdown("---")
-    st.markdown("### 📏 مقياس القيم")
-
-    normalize_mode = st.checkbox(
-        "📐 عرض كنسبة % من السنة المرجعية",
-        value=False,
-        key="normalize_checkbox",
-    )
-
-    baseline_year = None
-    if normalize_mode:
-        baseline_year = st.selectbox(
-            "السنة المرجعية (100%):",
-            options=[2025, 2026, 2027, 2028, 2029, 2030],
-            index=0,
-            key="baseline_year_select",
-        )
-
-    st.markdown("---")
-    st.markdown("### 🔍 كشف الشذوذ والتحليل")
-
-    enable_anomaly = st.checkbox(
-        "⚠️ تمييز القراءات الشاذة",
-        value=False,
-        key="anomaly_checkbox",
-    )
-
-    anomaly_threshold = 3.0
-    if enable_anomaly:
-        anomaly_threshold = st.slider(
-            "حد Z-Score:",
-            min_value=1.5, max_value=5.0, value=3.0, step=0.1,
-            key="anomaly_slider",
-        )
-
-    enable_ma = st.checkbox(
-        "📈 إظهار المتوسط المتحرك (MA)",
-        value=False,
-        key="ma_checkbox",
-    )
-
-    ma_window = 7
-    if enable_ma:
-        ma_window = st.slider(
-            "نافذة المتوسط المتحرك (أيام):",
-            min_value=3, max_value=30, value=7, step=1,
-            key="ma_window_slider",
-        )
-
-    enable_forecast = st.checkbox(
-        "🔮 إظهار التوقع (30 يوم قادمة)",
-        value=False,
-        key="forecast_checkbox",
-    )
-
-    show_heatmap = st.checkbox(
-        "🔥 إظهار الخريطة الحرارية",
-        value=False,
-        key="heatmap_checkbox",
-    )
 
 # ─────────────────────────────────────────────────────────────
 # 1. تحميل البيانات
@@ -460,6 +373,107 @@ with col2:
         key="y_cols_multi",
     )
 
+# ═══════════════════════════════════════════════════════════
+# 🎛️ خيارات العرض والتحليل (في الصفحة الرئيسية)
+# ═══════════════════════════════════════════════════════════
+with st.expander("🎛️ خيارات العرض والتحليل (اضغط للفتح)", expanded=False):
+    
+    # 1. طريقة العرض
+    display_mode = st.radio(
+        "طريقة العرض:",
+        options=["📊 منفصل (لكل سنة)", "🔗 مقارنة موحّدة (Overlay)"],
+        index=0,
+        key="display_mode_radio",
+        horizontal=True,
+    )
+    
+    st.markdown("---")
+    
+    # 2. تصفية الفترة
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        month_filter = st.selectbox(
+            "📅 الشهر:",
+            options=["الكل"] + [str(i) for i in range(1, 13)],
+            index=0,
+            key="month_filter_select",
+        )
+    with c2:
+        season_filter = st.selectbox(
+            "🍂 الفصل:",
+            options=["الكل", "🌸 الربيع", "☀️ الصيف", "🍂 الخريف", "❄️ الشتاء"],
+            index=0,
+            key="season_filter_select",
+        )
+    with c3:
+        normalize_mode = st.checkbox(
+            "📐 نسبة % من مرجعية",
+            value=False,
+            key="normalize_checkbox",
+        )
+
+    baseline_year = None
+    if normalize_mode:
+        baseline_year = st.selectbox(
+            "السنة المرجعية (100%):",
+            options=[2025, 2026, 2027, 2028, 2029, 2030],
+            index=0,
+            key="baseline_year_select",
+        )
+        
+    st.markdown("---")
+    
+    # 3. التحليل المتقدم
+    c4, c5, c6 = st.columns(3)
+    with c4:
+        enable_anomaly = st.checkbox(
+            "⚠️ تمييز الشذوذ",
+            value=False,
+            key="anomaly_checkbox",
+        )
+    with c5:
+        enable_ma = st.checkbox(
+            "📈 المتوسط المتحرك (MA)",
+            value=False,
+            key="ma_checkbox",
+        )
+    with c6:
+        show_heatmap = st.checkbox(
+            "🔥 خريطة حرارية",
+            value=False,
+            key="heatmap_checkbox",
+        )
+
+    # إعدادات إضافية بناءً على الاختيارات
+    col_extra1, col_extra2 = st.columns(2)
+    with col_extra1:
+        if enable_anomaly:
+            anomaly_threshold = st.slider(
+                "حد Z-Score للشذوذ:",
+                min_value=1.5, max_value=5.0, value=3.0, step=0.1,
+                key="anomaly_slider",
+            )
+        else:
+            anomaly_threshold = 3.0
+            
+    with col_extra2:
+        if enable_ma:
+            ma_window = st.slider(
+                "نافذة المتوسط المتحرك (أيام):",
+                min_value=3, max_value=30, value=7, step=1,
+                key="ma_window_slider",
+            )
+        else:
+            ma_window = 7
+            
+    enable_forecast = st.checkbox(
+        "🔮 إظهار التوقع (30 يوم قادمة) - يعمل في الوضع المنفصل فقط",
+        value=False,
+        key="forecast_checkbox",
+    )
+
+st.markdown("---")
+
 # ─────────────────────────────────────────────────────────────
 # 3. اختيار الأعوام
 # ─────────────────────────────────────────────────────────────
@@ -522,7 +536,6 @@ else:
 if show_heatmap and y_cols and visible_years:
     st.markdown("---")
     
-    # اختيار العمود للخريطة الحرارية هنا (لضمان عمله بعد تعريف y_cols)
     heatmap_col = st.selectbox(
         "🔥 اختر العمود لعرض الخريطة الحرارية:",
         options=y_cols,
