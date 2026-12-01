@@ -784,4 +784,7 @@ else:
 # 🏠 زر العودة للرئيسية (أسفل الصفحة)
 # ═══════════════════════════════════════════════════════════
 st.markdown("---")
-col1
+col1, col2, col3 = st.columns([1, 2, 1])
+with col3:
+    if st.button("🏠 العودة للرئيسية", use_container_width=True, type="primary", key="back_bottom"):
+        st.switch_page("app_main.py")
