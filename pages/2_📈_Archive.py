@@ -1,11 +1,13 @@
 """
 الصفحة 2: أرشيف القراءات 2030 → 2025
 + الحزمة السريعة: إحصائيات + تصفية + اكتمال + Overlay + شذوذ + Baseline
++ حزمة التحليل المتقدم: Heatmap + MA + Forecast + تفاصيل الشذوذ
 """
 import streamlit as st
 import os
 import sys
 import pandas as pd
+import numpy as np
 import sqlite3
 import plotly.graph_objects as go
 import time
@@ -211,6 +213,62 @@ def render_completeness_badge(existing, total, pct):
     return f"<span style='color:{color};font-weight:bold;'>{icon} {existing}/{total} ({pct:.0f}%)</span>"
 
 
+# ═══════════════════════════════════════════════════════════
+# 🔬 دوال التحليل المتقدم (الحزمة 5)
+# ═══════════════════════════════════════════════════════════
+def build_heatmap_data(df, col, date_col):
+    if col not in df.columns or not date_col:
+        return None
+    d = df[[date_col, col]].copy()
+    d[date_col] = pd.to_datetime(d[date_col], errors='coerce')
+    d[col] = pd.to_numeric(d[col], errors='coerce')
+    d = d.dropna()
+    if d.empty:
+        return None
+    d['year'] = d[date_col].dt.year
+    d['month'] = d[date_col].dt.month
+    pivot = d.pivot_table(index='year', columns='month', values=col, aggfunc='mean')
+    pivot = pivot.reindex(columns=range(1, 13))
+    return pivot
+
+
+def moving_average(series, window=7):
+    return pd.to_numeric(series, errors='coerce').rolling(window=window, min_periods=1).mean()
+
+
+def forecast_linear(series, days=30):
+    s = pd.to_numeric(series, errors='coerce').dropna()
+    if len(s) < 7:
+        return None, None, None
+    y = s.values
+    x = np.arange(len(y))
+    coef = np.polyfit(x, y, 1)
+    poly = np.poly1d(coef)
+    future_x = np.arange(len(y), len(y) + days)
+    preds = poly(future_x)
+    resid = y - poly(x)
+    std = resid.std()
+    return preds, std, coef
+
+
+def anomaly_details(series, z_thresh=3.0):
+    s = pd.to_numeric(series, errors='coerce')
+    valid = s.dropna()
+    if len(valid) < 5 or valid.std() == 0:
+        return None
+    z = (valid - valid.mean()) / valid.std()
+    anomalies = valid[abs(z) > z_thresh]
+    return {
+        'count': len(anomalies),
+        'mean': valid.mean(),
+        'std': valid.std(),
+        'min': valid.min(),
+        'max': valid.max(),
+        'anomaly_values': anomalies.tolist(),
+        'z_scores': z[abs(z) > z_thresh].tolist(),
+    }
+
+
 # ─────────────────────────────────────────────────────────────
 # الشريط الجانبي
 # ─────────────────────────────────────────────────────────────
@@ -293,7 +351,7 @@ with st.sidebar:
         )
 
     st.markdown("---")
-    st.markdown("### 🔍 كشف الشذوذ")
+    st.markdown("### 🔍 كشف الشذوذ والتحليل")
 
     enable_anomaly = st.checkbox(
         "⚠️ تمييز القراءات الشاذة",
@@ -308,6 +366,32 @@ with st.sidebar:
             min_value=1.5, max_value=5.0, value=3.0, step=0.1,
             key="anomaly_slider",
         )
+
+    enable_ma = st.checkbox(
+        "📈 إظهار المتوسط المتحرك (MA)",
+        value=False,
+        key="ma_checkbox",
+    )
+
+    ma_window = 7
+    if enable_ma:
+        ma_window = st.slider(
+            "نافذة المتوسط المتحرك (أيام):",
+            min_value=3, max_value=30, value=7, step=1,
+            key="ma_window_slider",
+        )
+
+    enable_forecast = st.checkbox(
+        "🔮 إظهار التوقع (30 يوم قادمة)",
+        value=False,
+        key="forecast_checkbox",
+    )
+
+    show_heatmap = st.checkbox(
+        "🔥 إظهار الخريطة الحرارية",
+        value=False,
+        key="heatmap_checkbox",
+    )
 
 # ─────────────────────────────────────────────────────────────
 # 1. تحميل البيانات
@@ -431,6 +515,84 @@ if y_cols and visible_years:
         )
 else:
     st.info("👆 اختر الأعمدة والأعوام أولاً لعرض الإحصائيات.")
+
+# ═══════════════════════════════════════════════════════════
+# 🔥 خريطة حرارية (Heatmap) — سنوات × شهور
+# ═══════════════════════════════════════════════════════════
+if show_heatmap and y_cols and visible_years:
+    st.markdown("---")
+    
+    # اختيار العمود للخريطة الحرارية هنا (لضمان عمله بعد تعريف y_cols)
+    heatmap_col = st.selectbox(
+        "🔥 اختر العمود لعرض الخريطة الحرارية:",
+        options=y_cols,
+        index=0,
+        key="heatmap_col_select"
+    )
+    
+    st.markdown(f"### 🔥 خريطة حرارية — {heatmap_col}")
+
+    all_dfs = []
+    for y in visible_years:
+        df = years_data[y]
+        dcol = get_date_col(df)
+        if dcol and heatmap_col in df.columns:
+            all_dfs.append(df[[dcol, heatmap_col]].copy())
+
+    if all_dfs:
+        merged = pd.concat(all_dfs, ignore_index=True)
+        dcol = merged.columns[0]
+        pivot = build_heatmap_data(merged, heatmap_col, dcol)
+
+        if pivot is not None and not pivot.empty:
+            month_names = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+                           'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']
+
+            z_min, z_max = float(pivot.min().min()), float(pivot.max().max())
+
+            fig_heatmap = go.Figure(data=go.Heatmap(
+                z=pivot.values,
+                x=month_names,
+                y=[str(y) for y in pivot.index],
+                colorscale='RdYlGn_r',
+                zmin=z_min,
+                zmax=z_max,
+                text=[[f"{v:,.0f}" if pd.notna(v) else "—" for v in row] for row in pivot.values],
+                texttemplate="%{text}",
+                textfont=dict(size=11, color='white'),
+                hovertemplate="<b>%{y} — %{x}</b><br>القيمة: %{z:,.2f}<extra></extra>",
+                colorbar=dict(title="القيمة", tickformat=',.0f'),
+            ))
+
+            fig_heatmap.update_layout(
+                height=max(200, 80 + 50 * len(pivot.index)),
+                title=dict(
+                    text=f"🔥 متوسط {heatmap_col} — (سنوات × شهور)",
+                    font=dict(size=16, color='#333'),
+                    x=0.5,
+                ),
+                xaxis=dict(side='top', tickfont=dict(size=12)),
+                yaxis=dict(tickfont=dict(size=13, weight='bold')),
+                margin=dict(l=60, r=20, t=80, b=20),
+            )
+
+            st.plotly_chart(
+                fig_heatmap,
+                use_container_width=True,
+                key="chart_heatmap",
+                config={'displayModeBar': True, 'toImageButtonOptions': {'format': 'png', 'filename': 'Heatmap', 'scale': 2}}
+            )
+
+            with st.expander("📊 عرض القيم الرقمية للخريطة"):
+                st.dataframe(
+                    pivot.style.format("{:,.2f}", na_rep='—')
+                    .background_gradient(cmap='RdYlGn_r', axis=None)
+                    .set_properties(**{'text-align': 'center'})
+                    .set_table_styles([dict(selector='th', props=[('text-align', 'center')])]),
+                    use_container_width=True,
+                )
+        else:
+            st.info("⚠️ لا توجد بيانات كافية لبناء الخريطة الحرارية.")
 
 # ─────────────────────────────────────────────────────────────
 # 4. إعدادات المحاور
@@ -559,6 +721,21 @@ else:
                     hovertemplate=f"<b>{trace_name}</b><br>%{{x}}<br>%{{y:,.2f}}<extra></extra>",
                 ))
 
+                # المتوسط المتحرك (MA)
+                if enable_ma:
+                    ma_vals = moving_average(df[col], ma_window)
+                    if normalize_mode:
+                        ma_vals = (ma_vals / baselines.get(col, 1)) * 100
+                    fig_overlay.add_trace(go.Scatter(
+                        x=df[date_col],
+                        y=ma_vals,
+                        mode='lines',
+                        name=f"MA({ma_window}) {col} — {y}",
+                        line=dict(color=color, width=1.5, dash='longdash'),
+                        hovertemplate=f"<b>MA({ma_window}) — {col} {y}</b><br>%{{x}}<br>%{{y:,.2f}}<extra></extra>",
+                        showlegend=True,
+                    ))
+
                 if enable_anomaly:
                     mask = detect_anomaly_mask(df[col], anomaly_threshold)
                     if mask.any():
@@ -655,6 +832,27 @@ else:
                     hovertemplate="<b>%{y:,.2f}</b><br>%{x}<extra></extra>",
                 ))
 
+                # المتوسط المتحرك (MA)
+                if enable_ma:
+                    ma_vals = moving_average(df[col], ma_window)
+                    if normalize_mode and baseline_year:
+                        ref_col = filtered_years.get(baseline_year)
+                        base = 1
+                        if ref_col is not None and col in ref_col.columns:
+                            base_val = pd.to_numeric(ref_col[col], errors='coerce').mean()
+                            if base_val and base_val != 0:
+                                base = base_val
+                        ma_vals = (ma_vals / base) * 100
+                    fig.add_trace(go.Scatter(
+                        x=df[date_col],
+                        y=ma_vals,
+                        mode='lines',
+                        name=f"MA({ma_window}) {col}",
+                        line=dict(color=color, width=2, dash='longdash'),
+                        hovertemplate=f"<b>MA({ma_window}) — {col}</b><br>%{{x}}<br>%{{y:,.2f}}<extra></extra>",
+                        showlegend=True,
+                    ))
+
                 if enable_anomaly:
                     mask = detect_anomaly_mask(df[col], anomaly_threshold)
                     if mask.any():
@@ -677,6 +875,45 @@ else:
                             hovertemplate=f"<b>⚠️ قراءة شاذة</b><br>{col}<br>%{{x}}<br>%{{y:,.2f}}<extra></extra>",
                             showlegend=False,
                         ))
+
+            # التوقع (Forecast)
+            if enable_forecast and len(filtered_years) == 1 and len(y_cols) >= 1:
+                try:
+                    col = y_cols[0]
+                    if col in df.columns:
+                        preds, std, coef = forecast_linear(df[col], days=30)
+                        if preds is not None:
+                            last_date = pd.to_datetime(df[date_col]).max()
+                            if pd.notna(last_date):
+                                future_dates = pd.date_range(
+                                    start=last_date + pd.Timedelta(days=1),
+                                    periods=30, freq='D'
+                                )
+                                fig.add_trace(go.Scatter(
+                                    x=future_dates,
+                                    y=preds,
+                                    mode='lines+markers',
+                                    name=f"توقع {col}",
+                                    line=dict(color='#9b59b6', width=2.5, dash='dot'),
+                                    marker=dict(size=6, symbol='diamond', color='#9b59b6'),
+                                    hovertemplate=f"<b>🔮 توقع</b><br>%{{x|%Y-%m-%d}}<br>%{{y:,.2f}}<extra></extra>",
+                                ))
+                                # نطاق الثقة
+                                upper = preds + 1.96 * std
+                                lower = preds - 1.96 * std
+                                fig.add_trace(go.Scatter(
+                                    x=list(future_dates) + list(future_dates[::-1]),
+                                    y=list(upper) + list(lower[::-1]),
+                                    fill='toself',
+                                    fillcolor='rgba(155, 89, 182, 0.15)',
+                                    line=dict(color='rgba(255,255,255,0)'),
+                                    name='نطاق الثقة 95%',
+                                    hoverinfo='skip',
+                                    showlegend=True,
+                                ))
+                                st.caption(f"🔮 التوقع: {preds[-1]:,.0f} ± {std*1.96:,.0f} بعد 30 يوماً")
+                except Exception as e:
+                    st.caption(f"⚠️ تعذر حساب التوقع: {e}")
 
             fig.update_layout(
                 height=450,
@@ -717,12 +954,33 @@ else:
                 if total_anomalies > 0:
                     st.caption(f"⚠️ {total_anomalies} قراءة شاذة في {y}")
 
+                # تفاصيل الشذوذ الإحصائية
+                anomaly_rows = []
+                for col in y_cols:
+                    if col in df.columns:
+                        details = anomaly_details(df[col], anomaly_threshold)
+                        if details and details['count'] > 0:
+                            anomaly_rows.append({
+                                'العمود': col,
+                                'عدد الشذوذ': details['count'],
+                                'المتوسط': f"{details['mean']:,.2f}",
+                                'الانحراف': f"{details['std']:,.2f}",
+                                'القيم الشاذة': ', '.join(f"{v:,.0f}" for v in details['anomaly_values'][:5]),
+                            })
+
+                if anomaly_rows:
+                    st.markdown(f"##### 📊 تفاصيل الشذوذ — {y}")
+                    st.dataframe(
+                        pd.DataFrame(anomaly_rows),
+                        use_container_width=True,
+                        hide_index=True,
+                    )
+
 # ═══════════════════════════════════════════════════════════
 # 📋 جدول القراءات المختارة + تحميل CSV/Excel (مخفي افتراضياً)
 # ═══════════════════════════════════════════════════════════
 st.markdown("---")
 
-# استخدام expander لإخفاء الجدول وإظهاره عند الطلب
 with st.expander("📋 عرض/إخفاء جدول القراءات المختارة وتحميل البيانات", expanded=False):
     
     export_sheets = {}
