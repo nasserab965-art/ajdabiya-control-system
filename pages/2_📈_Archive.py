@@ -718,67 +718,70 @@ else:
                     st.caption(f"⚠️ {total_anomalies} قراءة شاذة في {y}")
 
 # ═══════════════════════════════════════════════════════════
-# 📋 جدول القراءات المختارة + تحميل CSV/Excel
+# 📋 جدول القراءات المختارة + تحميل CSV/Excel (مخفي افتراضياً)
 # ═══════════════════════════════════════════════════════════
 st.markdown("---")
-st.markdown("## 📋 جدول القراءات المختارة")
 
-export_sheets = {}
-any_table = False
+# استخدام expander لإخفاء الجدول وإظهاره عند الطلب
+with st.expander("📋 عرض/إخفاء جدول القراءات المختارة وتحميل البيانات", expanded=False):
+    
+    export_sheets = {}
+    any_table = False
 
-for y in sorted(filtered_years.keys()):
-    df = filtered_years[y]
-    cols_present = [c for c in y_cols if c in df.columns]
-    if not cols_present:
-        continue
+    for y in sorted(filtered_years.keys()):
+        df = filtered_years[y]
+        cols_present = [c for c in y_cols if c in df.columns]
+        if not cols_present:
+            continue
 
-    date_col = get_date_col(df)
-    if date_col:
-        show_df = df[[date_col] + cols_present].copy()
+        date_col = get_date_col(df)
+        if date_col:
+            show_df = df[[date_col] + cols_present].copy()
+        else:
+            show_df = df[cols_present].copy()
+
+        show_df = show_df.dropna(how="all", subset=cols_present)
+        if show_df.empty:
+            continue
+
+        if date_col:
+            show_df = format_date_column(show_df, date_col)
+
+        any_table = True
+        export_sheets[str(y)] = show_df
+
+        st.markdown(f"### 🔵 {y} — {len(show_df)} صف")
+        st.dataframe(
+            show_df,
+            use_container_width=True,
+            height=min(400, 40 + 35 * len(show_df)),
+            hide_index=True,
+        )
+
+    if any_table:
+        st.markdown("---")
+        dl_col1, dl_col2, _ = st.columns([1, 1, 2])
+        with dl_col1:
+            first_year = list(export_sheets.keys())[0]
+            st.download_button(
+                f"⬇️ تحميل CSV ({first_year})",
+                data=export_sheets[first_year].to_csv(index=False).encode("utf-8-sig"),
+                file_name=f"archive_{first_year}_{datetime.now():%Y%m%d_%H%M}.csv",
+                mime="text/csv",
+                use_container_width=True,
+                key="dl_csv_separate",
+            )
+        with dl_col2:
+            st.download_button(
+                "⬇️ تحميل Excel (كل الأعوام)",
+                data=df_to_excel_bytes(export_sheets),
+                file_name=f"archive_readings_{datetime.now():%Y%m%d_%H%M}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                use_container_width=True,
+                key="dl_xlsx_separate",
+            )
     else:
-        show_df = df[cols_present].copy()
-
-    show_df = show_df.dropna(how="all", subset=cols_present)
-    if show_df.empty:
-        continue
-
-    if date_col:
-        show_df = format_date_column(show_df, date_col)
-
-    any_table = True
-    export_sheets[str(y)] = show_df
-
-    st.markdown(f"### 🔵 {y} — {len(show_df)} صف")
-    st.dataframe(
-        show_df,
-        use_container_width=True,
-        height=min(400, 40 + 35 * len(show_df)),
-        hide_index=True,
-    )
-
-if any_table:
-    dl_col1, dl_col2, _ = st.columns([1, 1, 2])
-    with dl_col1:
-        first_year = list(export_sheets.keys())[0]
-        st.download_button(
-            f"⬇️ تحميل CSV ({first_year})",
-            data=export_sheets[first_year].to_csv(index=False).encode("utf-8-sig"),
-            file_name=f"archive_{first_year}_{datetime.now():%Y%m%d_%H%M}.csv",
-            mime="text/csv",
-            use_container_width=True,
-            key="dl_csv_separate",
-        )
-    with dl_col2:
-        st.download_button(
-            "⬇️ تحميل Excel (كل الأعوام)",
-            data=df_to_excel_bytes(export_sheets),
-            file_name=f"archive_readings_{datetime.now():%Y%m%d_%H%M}.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            use_container_width=True,
-            key="dl_xlsx_separate",
-        )
-else:
-    st.info("لا توجد بيانات لعرضها في الجداول.")
+        st.info("لا توجد بيانات لعرضها في الجداول.")
 
 # ═══════════════════════════════════════════════════════════
 # 🏠 زر العودة للرئيسية (أسفل الصفحة)
