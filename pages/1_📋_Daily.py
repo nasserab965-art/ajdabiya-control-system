@@ -1,5 +1,6 @@
 """
 الصفحة 1: التقرير اليومي + الكاميرات + قراءات الخطوط (نسخة ذكية مع الصلاحيات)
++ المقارنة السنوية (Year-over-Year) مستقلة عن فلتر التاريخ
 """
 import sys
 import os
@@ -17,7 +18,6 @@ if 'user_level' not in st.session_state or st.session_state.user_level == 0:
     st.error("⛔ غير مصرح لك بالدخول. يرجى تسجيل الدخول أولاً.")
     st.stop()
 
-# صلاحية دخول صفحة التقرير اليومى (مسموح للمستويات 1 ,2 ,3 ,4)
 if st.session_state.user_level not in [1, 2, 3, 4]:
     st.error("⛔ عذراً، حسابك لا يملك الصلاحية لعرض هذه الصفحة.")
     st.stop()
@@ -62,32 +62,11 @@ st.markdown("""
         margin-top: -10px !important;
     }
 
-    /* ⬇️ تكبير أيقونات شريط أدوات Plotly (Modebar) وتباعدها ⬇️ */
-    .modebar-container {
-        top: 15px !important;
-        right: 15px !important;
-    }
-    
-    .modebar-btn {
-        padding: 10px !important;
-        margin: 4px 2px !important;
-    }
-    
-    .modebar-btn svg {
-        width: 24px !important;
-        height: 24px !important;
-        transform: scale(1.3) !important;
-    }
-    
-    .modebar-group {
-        padding: 5px !important;
-        margin-bottom: 12px !important;
-    }
-    
-    .modebar {
-        padding: 8px !important;
-        border-radius: 8px !important;
-    }
+    .modebar-container { top: 15px !important; right: 15px !important; }
+    .modebar-btn { padding: 10px !important; margin: 4px 2px !important; }
+    .modebar-btn svg { width: 24px !important; height: 24px !important; transform: scale(1.3) !important; }
+    .modebar-group { padding: 5px !important; margin-bottom: 12px !important; }
+    .modebar { padding: 8px !important; border-radius: 8px !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -233,7 +212,7 @@ def convert_pdf_to_image():
             return False, f"❌ خطأ أثناء التحويل: {e}"
 
 # ═══════════════════════════════════════════════════════════
-# 🌟 تعريف الأعمدة بالاعتماد على الترتيب (index) وليس الاسم
+# 🌟 تعريف الأعمدة
 # ═══════════════════════════════════════════════════════════
 DATE_COL_INDEX = 0
 DATE_COL = 'DATE_INTERNAL'
@@ -243,8 +222,20 @@ VALUE_COLS = {
     'COL_TB':  {'label': 'T/B TOT AJD',    'color': '#AFFF00', 'index': 16},
     'COL_AB':  {'label': 'A/B TOT AJD',    'color': '#4A90D9', 'index': 20},
     'COL_AS':  {'label': 'A/S TOT AJD',    'color': '#FF6B6B', 'index': 21},
-    'COL_LOS': {'label': 'AJD_LOSES',          'color': '#FFFB6B', 'index': 29},
+    'COL_LOS': {'label': 'AJD_LOSES',       'color': '#FFFB6B', 'index': 29},
     'COL_RES': {'label': 'RES. LEVEL AJD', 'color': '#FFFFFF', 'index': 24},
+}
+
+# ═══════════════════════════════════════════════════════════
+# 📅 ألوان السنوات للمقارنة السنوية (YoY)
+# ═══════════════════════════════════════════════════════════
+YEAR_COLORS = {
+    2025: '#4A90D9',
+    2026: '#AFFF00',
+    2027: '#F9CA24',
+    2028: '#FF6B6B',
+    2029: '#B084FF',
+    2030: '#00E5FF',
 }
 
 @st.cache_data(ttl=10, show_spinner=False)
@@ -340,15 +331,135 @@ def plot_tank_data(df, chart_type='lines+markers', year_label=''):
         hovermode='x unified', barmode=barmode,
         legend=dict(orientation='h', yanchor='bottom', y=1.02, xanchor='center', x=0.5, bgcolor='rgba(11, 30, 63, 0.9)', bordercolor='#4A90D9', borderwidth=2, font=dict(size=14, color='#FFFFFF')),
         margin=dict(l=70, r=30, t=100, b=70), height=550, dragmode='pan',
-        
+        modebar=dict(orientation='v', bgcolor='rgba(11, 30, 63, 0.7)', color='#FFFFFF', activecolor='#F9CA24')
+    )
+    return fig
+
+# ═══════════════════════════════════════════════════════════
+# 📅 دوال المقارنة السنوية (Year-over-Year)
+# ═══════════════════════════════════════════════════════════
+def plot_yoy(df, column_key, value_cols_meta, chart_mode='lines+markers'):
+    meta  = value_cols_meta[column_key]
+    label = meta['label']
+
+    d = df[['DATE_INTERNAL', column_key]].dropna().copy()
+    d['year']  = d['DATE_INTERNAL'].dt.year
+    d['month'] = d['DATE_INTERNAL'].dt.month
+    d['day']   = d['DATE_INTERNAL'].dt.day
+
+    d['mmdd'] = pd.to_datetime(
+        dict(year=2024, month=d['month'], day=d['day']), errors='coerce'
+    )
+    d = d.dropna(subset=['mmdd'])
+
+    fig = go.Figure()
+
+    for year in sorted(d['year'].unique()):
+        sub = d[d['year'] == year].sort_values('mmdd')
+        if sub.empty:
+            continue
+
+        color = YEAR_COLORS.get(year, '#FFFFFF')
+
+        if chart_mode == 'bar':
+            fig.add_trace(go.Bar(
+                x=sub['mmdd'], y=sub[column_key],
+                name=str(year),
+                marker=dict(color=color, opacity=0.75),
+                hovertemplate=(
+                    f"<b>{label} — {year}</b><br>"
+                    "التاريخ: %{x|%d %b}<br>"
+                    "القيمة: %{y:,.2f}<extra></extra>"
+                ),
+            ))
+        else:
+            fig.add_trace(go.Scatter(
+                x=sub['mmdd'], y=sub[column_key],
+                mode=chart_mode,
+                name=str(year),
+                line=dict(color=color, width=2.5),
+                marker=dict(size=5, color=color),
+                hovertemplate=(
+                    f"<b>{label} — {year}</b><br>"
+                    "التاريخ: %{x|%d %b}<br>"
+                    "القيمة: %{y:,.2f}<extra></extra>"
+                ),
+            ))
+
+    fig.update_layout(
+        title=dict(
+            text=f"📊 مقارنة سنوية (YoY) — {label}",
+            font=dict(size=22, color='#F9CA24', family='Arial'),
+            x=0.5, xanchor='center',
+        ),
+        paper_bgcolor='#0B1E3F',
+        plot_bgcolor='#163A6B',
+        font=dict(color='#E8F4FD', size=13, family='Arial'),
+        xaxis=dict(
+            title='📅 الشهر',
+            tickformat='%b',
+            dtick='M1',
+            gridcolor='rgba(74,144,217,0.25)',
+            showline=True, linecolor='#4A90D9', linewidth=2,
+        ),
+        yaxis=dict(
+            title='📈 القراءة',
+            gridcolor='rgba(74,144,217,0.25)',
+            showline=True, linecolor='#4A90D9', linewidth=2,
+            tickformat=',.0f',
+        ),
+        hovermode='x unified',
+        barmode='group' if chart_mode == 'bar' else None,
+        legend=dict(
+            orientation='h', yanchor='bottom', y=1.02,
+            xanchor='center', x=0.5,
+            bgcolor='rgba(11,30,63,0.9)',
+            bordercolor='#4A90D9', borderwidth=2,
+            font=dict(size=14, color='#FFFFFF'),
+            title='السنة',
+        ),
+        margin=dict(l=70, r=30, t=100, b=70),
+        height=560,
+        dragmode='pan',
         modebar=dict(
             orientation='v',
             bgcolor='rgba(11, 30, 63, 0.7)',
             color='#FFFFFF',
             activecolor='#F9CA24'
-        )
+        ),
     )
     return fig
+
+
+def yoy_summary_table(df, column_key, value_cols_meta):
+    label = value_cols_meta[column_key]['label']
+    d = df[['DATE_INTERNAL', column_key]].dropna().copy()
+    d['year'] = d['DATE_INTERNAL'].dt.year
+
+    rows = []
+    for year, g in d.groupby('year'):
+        s = g[column_key]
+        rows.append({
+            'السنة': int(year),
+            'عدد القراءات': len(s),
+            'المتوسط': s.mean(),
+            'الإجمالي': s.sum(),
+            'الأعلى': s.max(),
+            'الأدنى': s.min(),
+            'الانحراف المعياري': s.std(),
+        })
+
+    tbl = pd.DataFrame(rows).sort_values('السنة').reset_index(drop=True)
+
+    if len(tbl) > 1:
+        tbl['التغير % عن السابق'] = (
+            tbl['المتوسط'].pct_change() * 100
+        ).round(2)
+    else:
+        tbl['التغير % عن السابق'] = None
+
+    return tbl, label
+
 
 def render_tank_stats(df):
     valid_items = []
@@ -418,7 +529,6 @@ with col_btn:
 # ═══════════════════════════════════════════════════════════
 # 🎯 بناء التبويبات بناءً على الصلاحيات
 # ═══════════════════════════════════════════════════════════
-# صلاحية عرض الكاميرات المباشرة (اجعلها 1 فقط للمدير)
 can_view_camera = st.session_state.user_level in [1] 
 
 if can_view_camera:
@@ -646,6 +756,96 @@ with tab1:
                     except Exception as e:
                         st.info(f"ℹ️ تحميل Excel غير متاح الآن ({e}). استخدم CSV.")
 
+        # ═══════════════════════════════════════════════════════════
+        # 📅 المقارنة السنوية (Year-over-Year) — مستقلة عن فلتر التاريخ
+        # ═══════════════════════════════════════════════════════════
+        st.markdown("---")
+        st.markdown("## 📅 المقارنة السنوية (Year-over-Year)")
+        st.caption("مقارنة قراءات نفس الخط عبر السنوات المختلفة على نفس المحور الزمني (يناير → ديسمبر). "
+                   "هذا القسم يعرض كل السنوات المتاحة بغض النظر عن الفترة المحددة أعلاه.")
+
+        yoy_col1, yoy_col2, yoy_col3 = st.columns([2, 2, 1])
+
+        with yoy_col1:
+            yoy_line = st.selectbox(
+                "🛢️ اختر الخط:",
+                options=list(VALUE_COLS.keys()),
+                format_func=lambda k: VALUE_COLS[k]['label'],
+                key="yoy_line_select",
+            )
+
+        with yoy_col2:
+            yoy_mode_map = {
+                '📈 خطي + نقاط': 'lines+markers',
+                '📉 خط فقط': 'lines',
+                '📊 أعمدة': 'bar',
+            }
+            yoy_mode_label = st.radio(
+                "🎨 نوع الرسم:",
+                options=list(yoy_mode_map.keys()),
+                index=0,
+                horizontal=True,
+                key="yoy_chart_mode",
+            )
+            yoy_mode = yoy_mode_map[yoy_mode_label]
+
+        with yoy_col3:
+            st.write("")
+            st.write("")
+            show_yoy_table = st.checkbox(
+                "📋 جدول المقارنة",
+                value=True,
+                key="yoy_show_table",
+            )
+
+        fig_yoy = plot_yoy(df_tank, yoy_line, VALUE_COLS, chart_mode=yoy_mode)
+        st.plotly_chart(
+            fig_yoy,
+            use_container_width=True,
+            theme=None,
+            config={
+                'displayModeBar': True,
+                'scrollZoom': True,
+                'toImageButtonOptions': {
+                    'format': 'png',
+                    'filename': f'yoy_{yoy_line}_{datetime.now().strftime("%Y%m%d")}',
+                    'height': 800, 'width': 1600, 'scale': 2,
+                },
+            },
+        )
+
+        if show_yoy_table:
+            yoy_tbl, yoy_label = yoy_summary_table(df_tank, yoy_line, VALUE_COLS)
+
+            st.markdown(f"### 📊 ملخص سنوي — {yoy_label}")
+
+            st.dataframe(
+                yoy_tbl.style
+                .format({
+                    'المتوسط': '{:,.2f}',
+                    'الإجمالي': '{:,.2f}',
+                    'الأعلى': '{:,.2f}',
+                    'الأدنى': '{:,.2f}',
+                    'الانحراف المعياري': '{:,.2f}',
+                    'التغير % عن السابق': '{:+.2f}%',
+                }, na_rep='—')
+                .set_properties(**{'text-align': 'center'})
+                .set_table_styles([
+                    dict(selector='th', props=[('text-align', 'center')])
+                ]),
+                use_container_width=True,
+                hide_index=True,
+            )
+
+            csv_yoy = yoy_tbl.to_csv(index=False).encode('utf-8-sig')
+            st.download_button(
+                "⬇️ تحميل جدول المقارنة CSV",
+                data=csv_yoy,
+                file_name=f'yoy_{yoy_line}_{datetime.now().strftime("%Y%m%d")}.csv',
+                mime='text/csv',
+                key="dl_yoy_csv",
+            )
+
 if can_view_camera:
     with tab2:
         if is_local_network:
@@ -760,7 +960,6 @@ if can_view_camera:
                 else:
                     st.warning("⏳ لم يتم العثور على `live_camera.jpg` بعد.")
         else:
-            # ☁️ السحابة
             st_autorefresh(interval=20000, key="camera_refresh")
             
             GITHUB_TOKEN = st.secrets.get("GITHUB_TOKEN", "")
