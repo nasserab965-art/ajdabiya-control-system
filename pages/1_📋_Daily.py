@@ -1,9 +1,7 @@
 """
 الصفحة 1: التقرير اليومي + الكاميرات + قراءات الخطوط (نسخة ذكية مع الصلاحيات)
 + المقارنة السنوية (Year-over-Year)
-+ الحزمة السريعة: Daily Digest + KPI + Health + WoW + Validation + Anomalies
 """
-
 import sys
 import os
 import platform
@@ -20,6 +18,7 @@ if 'user_level' not in st.session_state or st.session_state.user_level == 0:
     st.error("⛔ غير مصرح لك بالدخول. يرجى تسجيل الدخول أولاً.")
     st.stop()
 
+# صلاحية دخول صفحة التقرير اليومى (مسموح للمستويات 1 ,2 ,3 ,4)
 if st.session_state.user_level not in [1, 2, 3, 4]:
     st.error("⛔ عذراً، حسابك لا يملك الصلاحية لعرض هذه الصفحة.")
     st.stop()
@@ -64,11 +63,32 @@ st.markdown("""
         margin-top: -10px !important;
     }
 
-    .modebar-container { top: 15px !important; right: 15px !important; }
-    .modebar-btn { padding: 10px !important; margin: 4px 2px !important; }
-    .modebar-btn svg { width: 24px !important; height: 24px !important; transform: scale(1.3) !important; }
-    .modebar-group { padding: 5px !important; margin-bottom: 12px !important; }
-    .modebar { padding: 8px !important; border-radius: 8px !important; }
+    /* ⬇️ تكبير أيقونات شريط أدوات Plotly (Modebar) وتباعدها ⬇️ */
+    .modebar-container {
+        top: 15px !important;
+        right: 15px !important;
+    }
+    
+    .modebar-btn {
+        padding: 10px !important;
+        margin: 4px 2px !important;
+    }
+    
+    .modebar-btn svg {
+        width: 24px !important;
+        height: 24px !important;
+        transform: scale(1.3) !important;
+    }
+    
+    .modebar-group {
+        padding: 5px !important;
+        margin-bottom: 12px !important;
+    }
+    
+    .modebar {
+        padding: 8px !important;
+        border-radius: 8px !important;
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -214,7 +234,7 @@ def convert_pdf_to_image():
             return False, f"❌ خطأ أثناء التحويل: {e}"
 
 # ═══════════════════════════════════════════════════════════
-# 🌟 تعريف الأعمدة
+# 🌟 تعريف الأعمدة بالاعتماد على الترتيب (index) وليس الاسم
 # ═══════════════════════════════════════════════════════════
 DATE_COL_INDEX = 0
 DATE_COL = 'DATE_INTERNAL'
@@ -224,7 +244,7 @@ VALUE_COLS = {
     'COL_TB':  {'label': 'T/B TOT AJD',    'color': '#AFFF00', 'index': 16},
     'COL_AB':  {'label': 'A/B TOT AJD',    'color': '#4A90D9', 'index': 20},
     'COL_AS':  {'label': 'A/S TOT AJD',    'color': '#FF6B6B', 'index': 21},
-    'COL_LOS': {'label': 'AJD_LOSES',       'color': '#FFFB6B', 'index': 29},
+    'COL_LOS': {'label': 'AJD_LOSES',          'color': '#FFFB6B', 'index': 29},
     'COL_RES': {'label': 'RES. LEVEL AJD', 'color': '#FFFFFF', 'index': 24},
 }
 
@@ -232,148 +252,13 @@ VALUE_COLS = {
 # 📅 ألوان السنوات للمقارنة السنوية (YoY)
 # ═══════════════════════════════════════════════════════════
 YEAR_COLORS = {
-    2025: '#4A90D9',
-    2026: '#AFFF00',
-    2027: '#F9CA24',
-    2028: '#FF6B6B',
-    2029: '#B084FF',
-    2030: '#00E5FF',
+    2025: '#4A90D9',   # أزرق
+    2026: '#AFFF00',   # أخضر فسفوري
+    2027: '#F9CA24',   # أصفر
+    2028: '#FF6B6B',   # أحمر
+    2029: '#B084FF',   # بنفسجي
+    2030: '#00E5FF',   # سماوي
 }
-
-# ═══════════════════════════════════════════════════════════
-# 🧠 دوال التحليل الذكي (الحزمة السريعة)
-# ═══════════════════════════════════════════════════════════
-def compute_losses(df):
-    """يحسب الفاقد تلقائياً ويقارنه بالمسجل."""
-    df = df.copy()
-    n = len(df)
-    ss  = df['COL_SS'] if 'COL_SS' in df.columns else pd.Series([0]*n, index=df.index)
-    tb  = df['COL_TB'] if 'COL_TB' in df.columns else pd.Series([0]*n, index=df.index)
-    ab  = df['COL_AB'] if 'COL_AB' in df.columns else pd.Series([0]*n, index=df.index)
-    as_ = df['COL_AS'] if 'COL_AS' in df.columns else pd.Series([0]*n, index=df.index)
-
-    df['INFLOW']  = ss.fillna(0) + tb.fillna(0)
-    df['OUTFLOW'] = ab.fillna(0) + as_.fillna(0)
-    df['LOSS_COMPUTED'] = df['INFLOW'] - df['OUTFLOW']
-
-    if 'COL_LOS' in df.columns:
-        df['LOSS_DIFF'] = df['COL_LOS'] - df['LOSS_COMPUTED']
-
-    df['LOSS_PCT'] = (df['LOSS_COMPUTED'] / df['INFLOW'].replace(0, np.nan)) * 100
-    return df
-
-
-def validate_losses(df, threshold_pct=5.0):
-    """يرجع الصفوف التي فيها فرق كبير بين الفاقد المسجل والمحسوب."""
-    if 'LOSS_DIFF' not in df.columns or 'LOSS_COMPUTED' not in df.columns:
-        return pd.DataFrame()
-    denom = df['LOSS_COMPUTED'].abs().replace(0, np.nan)
-    ratio = (df['LOSS_DIFF'].abs() / denom) * 100
-    return df[ratio > threshold_pct].copy()
-
-
-def detect_anomalies(series, z_thresh=3.0):
-    """كشف القيم الشاذة باستخدام Z-Score."""
-    if len(series) < 5 or series.std() == 0:
-        return pd.Series([False]*len(series), index=series.index)
-    z = (series - series.mean()) / series.std()
-    return abs(z) > z_thresh
-
-
-def days_of_supply(res_level, avg_daily_outflow):
-    """كم يوماً يكفي المخزون إذا توقف الإمداد."""
-    if avg_daily_outflow <= 0 or pd.isna(avg_daily_outflow):
-        return float("inf")
-    return res_level / avg_daily_outflow
-
-
-def compute_health_score(df):
-    """مؤشر صحة الخزان من 100."""
-    if df is None or df.empty:
-        return 0
-    last = df.iloc[-1]
-    loss_pct = last.get('LOSS_PCT', 0) or 0
-    res = last.get('COL_RES', 0) or 0
-    avg_out = df['OUTFLOW'].mean() if 'OUTFLOW' in df.columns else 0
-    dos = days_of_supply(res, avg_out)
-
-    loss_score = max(0, min(100, 100 - loss_pct * 10))
-    dos_score  = max(0, min(100, (dos / 60) * 100)) if dos != float("inf") else 100
-    if 'INFLOW' in df.columns and len(df) > 3 and df['INFLOW'].mean():
-        cv = df['INFLOW'].std() / df['INFLOW'].mean()
-        stability_score = max(0, min(100, 100 - cv * 200))
-    else:
-        stability_score = 70
-
-    return round(loss_score * 0.4 + dos_score * 0.3 + stability_score * 0.3, 1)
-
-
-def build_daily_digest(df):
-    """يبني ملخصاً نصياً ذكياً لآخر يوم."""
-    if df is None or df.empty:
-        return "ℹ️ لا توجد بيانات لعرض الملخص."
-    last = df.iloc[-1]
-    loss_pct = last.get('LOSS_PCT', 0) or 0
-    res = last.get('COL_RES', 0) or 0
-    avg_out = df['OUTFLOW'].mean() if 'OUTFLOW' in df.columns else 0
-    dos = days_of_supply(res, avg_out)
-    avg_loss = df['LOSS_PCT'].mean() if 'LOSS_PCT' in df.columns else 0
-
-    if loss_pct < avg_loss - 0.5:
-        loss_icon = "🟢 أقل من المتوسط"
-    elif loss_pct > avg_loss + 0.5:
-        loss_icon = "🔴 أعلى من المتوسط"
-    else:
-        loss_icon = "🟡 قريب من المتوسط"
-
-    dos_txt = f"{dos:.0f} يوم" if dos != float("inf") else "∞"
-    d = last['DATE_INTERNAL']
-    date_str = d.strftime('%Y-%m-%d') if hasattr(d, 'strftime') else str(d)
-    return (
-        f"📌 <b>ملخص اليوم ({date_str}):</b> "
-        f"الفاقد <b>{loss_pct:.2f}%</b> ({loss_icon}) — "
-        f"المخزون يكفي <b>{dos_txt}</b> — "
-        f"الداخل: <b>{last.get('INFLOW', 0):,.0f}</b> — "
-        f"الخارج: <b>{last.get('OUTFLOW', 0):,.0f}</b>"
-    )
-
-
-def week_over_week(df):
-    """يقارن متوسط آخر 7 أيام بالـ 7 السابقة."""
-    if df is None or len(df) < 8:
-        return None
-    last7 = df.tail(7)
-    prev7 = df.iloc[-14:-7] if len(df) >= 14 else df.head(7)
-    return {
-        'this_loss': last7['LOSS_PCT'].mean(),
-        'prev_loss': prev7['LOSS_PCT'].mean(),
-        'this_inflow': last7['INFLOW'].mean(),
-        'prev_inflow': prev7['INFLOW'].mean(),
-        'this_outflow': last7['OUTFLOW'].mean(),
-        'prev_outflow': prev7['OUTFLOW'].mean(),
-    }
-
-
-def render_health_gauge(score, label="صحة الخزان"):
-    if score >= 70:   color, text = "#AFFF00", "ممتاز"
-    elif score >= 40: color, text = "#F9CA24", "متوسط"
-    else:             color, text = "#FF6B6B", "خطر"
-    st.markdown(f"""
-    <div style="background: linear-gradient(135deg, #0B1E3F 0%, #163A6B 100%);
-         border-radius: 14px; padding: 20px; text-align: center;
-         border-right: 5px solid {color}; direction: rtl;">
-      <div style="color: #E8F4FD; font-size: 15px; font-weight: bold; margin-bottom: 10px;">🏥 {label}</div>
-      <div style="width: 100%; height: 26px; background: #0B1E3F;
-           border-radius: 13px; overflow: hidden; border: 1px solid #4A90D9;">
-        <div style="width: {score}%; height: 100%; background: {color};
-             transition: width .6s;"></div>
-      </div>
-      <div style="color: {color}; font-weight: bold; margin-top: 10px; font-size: 22px;">
-        {score:.0f}/100 — {text}
-      </div>
-    </div>
-    """, unsafe_allow_html=True)
-
 
 @st.cache_data(ttl=10, show_spinner=False)
 def load_tank_data(path, sheet_names):
@@ -468,7 +353,13 @@ def plot_tank_data(df, chart_type='lines+markers', year_label=''):
         hovermode='x unified', barmode=barmode,
         legend=dict(orientation='h', yanchor='bottom', y=1.02, xanchor='center', x=0.5, bgcolor='rgba(11, 30, 63, 0.9)', bordercolor='#4A90D9', borderwidth=2, font=dict(size=14, color='#FFFFFF')),
         margin=dict(l=70, r=30, t=100, b=70), height=550, dragmode='pan',
-        modebar=dict(orientation='v', bgcolor='rgba(11, 30, 63, 0.7)', color='#FFFFFF', activecolor='#F9CA24')
+        
+        modebar=dict(
+            orientation='v',
+            bgcolor='rgba(11, 30, 63, 0.7)',
+            color='#FFFFFF',
+            activecolor='#F9CA24'
+        )
     )
     return fig
 
@@ -476,6 +367,10 @@ def plot_tank_data(df, chart_type='lines+markers', year_label=''):
 # 📅 دوال المقارنة السنوية (Year-over-Year)
 # ═══════════════════════════════════════════════════════════
 def plot_yoy(df, column_key, value_cols_meta, chart_mode='lines+markers'):
+    """
+    يرسم مقارنة سنوية لعمود واحد.
+    كل سنة تُرسم على نفس المحور السيني (MM-DD) بلون مميز.
+    """
     meta  = value_cols_meta[column_key]
     label = meta['label']
 
@@ -484,6 +379,7 @@ def plot_yoy(df, column_key, value_cols_meta, chart_mode='lines+markers'):
     d['month'] = d['DATE_INTERNAL'].dt.month
     d['day']   = d['DATE_INTERNAL'].dt.day
 
+    # تاريخ مرجعي موحّد (سنة كبيسة 2024 لتجنّب 29 فبراير)
     d['mmdd'] = pd.to_datetime(
         dict(year=2024, month=d['month'], day=d['day']), errors='coerce'
     )
@@ -534,7 +430,7 @@ def plot_yoy(df, column_key, value_cols_meta, chart_mode='lines+markers'):
         font=dict(color='#E8F4FD', size=13, family='Arial'),
         xaxis=dict(
             title='📅 الشهر',
-            tickformat='%b',
+            tickformat='%b',      # Jan, Feb, Mar ...
             dtick='M1',
             gridcolor='rgba(74,144,217,0.25)',
             showline=True, linecolor='#4A90D9', linewidth=2,
@@ -558,12 +454,20 @@ def plot_yoy(df, column_key, value_cols_meta, chart_mode='lines+markers'):
         margin=dict(l=70, r=30, t=100, b=70),
         height=560,
         dragmode='pan',
-        modebar=dict(orientation='v', bgcolor='rgba(11, 30, 63, 0.7)', color='#FFFFFF', activecolor='#F9CA24'),
+        modebar=dict(
+            orientation='v',
+            bgcolor='rgba(11, 30, 63, 0.7)',
+            color='#FFFFFF',
+            activecolor='#F9CA24'
+        ),
     )
     return fig
 
 
 def yoy_summary_table(df, column_key, value_cols_meta):
+    """
+    جدول يقارن متوسط/مجموع/أعلى/أدنى كل سنة لنفس العمود.
+    """
     label = value_cols_meta[column_key]['label']
     d = df[['DATE_INTERNAL', column_key]].dropna().copy()
     d['year'] = d['DATE_INTERNAL'].dt.year
@@ -583,6 +487,7 @@ def yoy_summary_table(df, column_key, value_cols_meta):
 
     tbl = pd.DataFrame(rows).sort_values('السنة').reset_index(drop=True)
 
+    # نسبة التغير عن السنة السابقة
     if len(tbl) > 1:
         tbl['التغير % عن السابق'] = (
             tbl['المتوسط'].pct_change() * 100
@@ -661,7 +566,8 @@ with col_btn:
 # ═══════════════════════════════════════════════════════════
 # 🎯 بناء التبويبات بناءً على الصلاحيات
 # ═══════════════════════════════════════════════════════════
-can_view_camera = st.session_state.user_level in [1]
+# صلاحية عرض الكاميرات المباشرة (اجعلها 1 فقط للمدير)
+can_view_camera = st.session_state.user_level in [1] 
 
 if can_view_camera:
     tab1, tab2 = st.tabs(["📋 التقرير اليومي", "📹 المباشر | لقطة كل 30 ثانية"])
@@ -701,7 +607,7 @@ with tab1:
     if not is_valid_image(LOCAL_IMAGE_PATH):
         if os.path.exists(LOCAL_IMAGE_PATH):
             os.remove(LOCAL_IMAGE_PATH)
-
+            
     if os.path.exists(LOCAL_IMAGE_PATH) and is_local_network:
         if os.path.exists(NETWORK_PDF_PATH):
             net_mtime = os.path.getmtime(NETWORK_PDF_PATH)
@@ -759,124 +665,6 @@ with tab1:
         st.warning(load_info)
     else:
         st.caption(load_info)
-
-        # ═══════════════════════════════════════════════════════════
-        # 🧠 التحليل الذكي (الحزمة السريعة)
-        # ═══════════════════════════════════════════════════════════
-        df_tank = compute_losses(df_tank)
-
-        # ── 1. Daily Digest ──
-        st.markdown(f"""
-        <div style="background: linear-gradient(135deg, #1E5A96 0%, #163A6B 100%);
-             border-radius: 12px; padding: 18px 24px; margin: 15px 0;
-             border-right: 5px solid #F9CA24; direction: rtl;
-             font-size: 16px; color: #E8F4FD; line-height: 1.9;
-             box-shadow: 0 0 15px rgba(74,144,217,0.25);">
-            {build_daily_digest(df_tank)}
-        </div>
-        """, unsafe_allow_html=True)
-
-        # ── 2. بطاقات KPI + Health ──
-        kpi1, kpi2, kpi3, kpi4 = st.columns(4)
-
-        _last = df_tank.iloc[-1]
-        _prev = df_tank.iloc[-2] if len(df_tank) > 1 else _last
-        _loss_now = _last.get('LOSS_COMPUTED', 0) or 0
-        _loss_pct = _last.get('LOSS_PCT', 0) or 0
-        _loss_prev = _prev.get('LOSS_COMPUTED', 0) or 0
-        _delta_loss = _loss_now - _loss_prev
-        _delta_color = '#AFFF00' if _delta_loss < 0 else '#FF6B6B' if _delta_loss > 0 else '#E8F4FD'
-        _delta_icon  = '▼' if _delta_loss < 0 else '▲' if _delta_loss > 0 else '●'
-
-        with kpi1:
-            st.markdown(f"""
-            <div style="background:linear-gradient(135deg,#0B1E3F,#163A6B);
-                 border-radius:12px;padding:18px;text-align:center;
-                 border-right:5px solid #FF6B6B;direction:rtl;min-height:130px;">
-              <div style="color:#FF6B6B;font-size:15px;font-weight:bold;">💧 الفاقد اليوم</div>
-              <div style="color:#FFF;font-size:26px;font-weight:bold;margin:8px 0;">{_loss_now:,.2f}</div>
-              <div style="color:{_delta_color};font-size:14px;font-weight:bold;">
-                {_delta_icon} {abs(_delta_loss):,.2f} عن الأمس
-              </div>
-            </div>
-            """, unsafe_allow_html=True)
-
-        with kpi2:
-            st.markdown(f"""
-            <div style="background:linear-gradient(135deg,#0B1E3F,#163A6B);
-                 border-radius:12px;padding:18px;text-align:center;
-                 border-right:5px solid #F9CA24;direction:rtl;min-height:130px;">
-              <div style="color:#F9CA24;font-size:15px;font-weight:bold;">📉 نسبة الفاقد</div>
-              <div style="color:#FFF;font-size:26px;font-weight:bold;margin:8px 0;">{_loss_pct:.2f}%</div>
-              <div style="color:#E8F4FD;font-size:13px;">من إجمالي الداخل</div>
-            </div>
-            """, unsafe_allow_html=True)
-
-        with kpi3:
-            _avg_out = df_tank['OUTFLOW'].mean()
-            _dos = days_of_supply(_last.get('COL_RES', 0) or 0, _avg_out)
-            _dos_txt = f"{_dos:.0f}" if _dos != float("inf") else "∞"
-            _dos_color = '#AFFF00' if _dos >= 30 else '#F9CA24' if _dos >= 15 else '#FF6B6B'
-            st.markdown(f"""
-            <div style="background:linear-gradient(135deg,#0B1E3F,#163A6B);
-                 border-radius:12px;padding:18px;text-align:center;
-                 border-right:5px solid {_dos_color};direction:rtl;min-height:130px;">
-              <div style="color:{_dos_color};font-size:15px;font-weight:bold;">🗓️ تغطية المخزون</div>
-              <div style="color:#FFF;font-size:26px;font-weight:bold;margin:8px 0;">{_dos_txt}</div>
-              <div style="color:#E8F4FD;font-size:13px;">يوم متبقٍ</div>
-            </div>
-            """, unsafe_allow_html=True)
-
-        with kpi4:
-            _health = compute_health_score(df_tank)
-            render_health_gauge(_health, "صحة الخزان")
-
-        # ── 3. مقارنة أسبوعية ──
-        _wow = week_over_week(df_tank)
-        if _wow:
-            _loss_chg = _wow['this_loss'] - _wow['prev_loss']
-            _wow_icon  = '🟢 تحسّن' if _loss_chg < 0 else '🔴 تدهور' if _loss_chg > 0 else '🟡 مستقر'
-            _wow_color = '#AFFF00' if _loss_chg < 0 else '#FF6B6B' if _loss_chg > 0 else '#F9CA24'
-            st.markdown(f"""
-            <div style="background:rgba(74,144,217,0.1);border-right:4px solid #4A90D9;
-                 border-radius:8px;padding:14px 20px;margin:12px 0;
-                 direction:rtl;font-size:15px;color:#E8F4FD;">
-              <b>📅 مقارنة أسبوعية:</b>
-              متوسط الفاقد هذا الأسبوع <b>{_wow['this_loss']:.2f}%</b> —
-              الأسبوع الماضي <b>{_wow['prev_loss']:.2f}%</b> —
-              <span style="color:{_wow_color};font-weight:bold;">{_wow_icon} ({_loss_chg:+.2f}%)</span>
-            </div>
-            """, unsafe_allow_html=True)
-
-        # ── 4. تحقق من الفاقد ──
-        _bad_losses = validate_losses(df_tank, threshold_pct=5.0)
-        if not _bad_losses.empty:
-            with st.expander(f"⚠️ تحقق من صحة الفاقد — {len(_bad_losses)} صف لا يطابق الحساب اليدوي", expanded=False):
-                _show_cols = ['DATE_INTERNAL', 'COL_LOS', 'LOSS_COMPUTED', 'LOSS_DIFF']
-                _show_cols = [c for c in _show_cols if c in _bad_losses.columns]
-                st.dataframe(_bad_losses[_show_cols], use_container_width=True, hide_index=True)
-                st.caption("الفرق > 5% بين عمود AJD_LOSES والحساب التلقائي (SS+TB)-(AB+AS)")
-
-        # ── 5. كشف الشذوذ ──
-        _anomaly_cols = ['COL_SS', 'COL_TB', 'COL_AB', 'COL_AS', 'COL_RES']
-        _anomaly_total = 0
-        _anomaly_details = []
-        for _col in _anomaly_cols:
-            if _col in df_tank.columns:
-                _mask = detect_anomalies(df_tank[_col])
-                _n = int(_mask.sum())
-                if _n > 0:
-                    _anomaly_total += _n
-                    _anomaly_details.append(f"{VALUE_COLS[_col]['label']}: {_n}")
-
-        if _anomaly_total > 0:
-            st.warning(f"⚠️ تم رصد **{_anomaly_total}** قراءة شاذة إجمالاً — التفاصيل: " + " | ".join(_anomaly_details))
-
-        st.markdown("---")
-
-        # ═══════════════════════════════════════════════════════════
-        # (بقية الكود القديم)
-        # ═══════════════════════════════════════════════════════════
 
         with st.expander("🔍 فحص أعمدة الإكسل (للمراجعة فقط)"):
             try:
@@ -944,7 +732,7 @@ with tab1:
             st.plotly_chart(
                 plot_tank_data(df_filtered, chart_type, year_label),
                 use_container_width=True,
-                theme=None,
+                theme=None, 
                 config={'displayModeBar': True, 'scrollZoom': True, 'toImageButtonOptions': {'format': 'png', 'filename': f'tank_readings_{year_label.replace(" / ", "_")}_{datetime.now().strftime("%Y%m%d")}', 'height': 800, 'width': 1600, 'scale': 2}}
             )
 
@@ -967,35 +755,15 @@ with tab1:
                 ordered_cols = ['اليوم'] + [m['label'] for m in VALUE_COLS.values() if m['label'] in table_df.columns]
                 table_df = table_df[ordered_cols]
 
-                # تمييز الصفوف الشاذة
-                style = table_df.style
-                style = style.format({col: '{:,.2f}' for col in ordered_cols if col != 'اليوم'})
-                style = style.set_properties(**{'text-align': 'center'})
-                style = style.set_table_styles([dict(selector='th', props=[('text-align', 'center')])])
-
-                def _highlight_anomaly(row):
-                    for key, meta in VALUE_COLS.items():
-                        label = meta['label']
-                        if label not in row.index:
-                            continue
-                        col_data = pd.to_numeric(table_df[label], errors='coerce')
-                        try:
-                            val = float(row[label])
-                            mean = col_data.mean()
-                            std  = col_data.std()
-                            if std and std > 0 and abs(val - mean) > 3 * std:
-                                return ['background-color: rgba(255,107,107,0.25)'] * len(row)
-                        except Exception:
-                            continue
-                    return [''] * len(row)
-
                 st.dataframe(
-                    style.apply(_highlight_anomaly, axis=1),
+                    table_df.style
+                    .format({col: '{:,.2f}' for col in ordered_cols if col != 'اليوم'})
+                    .set_properties(**{'text-align': 'center'})
+                    .set_table_styles([dict(selector='th', props=[('text-align', 'center')])]),
                     use_container_width=True,
                     hide_index=True,
                     height=min(600, 40 + 35 * len(table_df)),
                 )
-                st.caption("🔴 الصفوف الملوّنة = قراءة شاذة (Z-Score > 3)")
 
                 st.caption(f"📊 عدد الصفوف: {len(table_df)} — من {start_date} إلى {end_date}")
 
@@ -1027,12 +795,11 @@ with tab1:
                         st.info(f"ℹ️ تحميل Excel غير متاح الآن ({e}). استخدم CSV.")
 
         # ═══════════════════════════════════════════════════════════
-        # 📅 المقارنة السنوية (Year-over-Year) — مستقلة عن فلتر التاريخ
+        # 📅 المقارنة السنوية (Year-over-Year) — جديدة
         # ═══════════════════════════════════════════════════════════
         st.markdown("---")
         st.markdown("## 📅 المقارنة السنوية (Year-over-Year)")
-        st.caption("مقارنة قراءات نفس الخط عبر السنوات المختلفة على نفس المحور الزمني (يناير → ديسمبر). "
-                   "هذا القسم يعرض كل السنوات المتاحة بغض النظر عن الفترة المحددة أعلاه.")
+        st.caption("مقارنة قراءات نفس الخط عبر السنوات المختلفة على نفس المحور الزمني (يناير → ديسمبر).")
 
         yoy_col1, yoy_col2, yoy_col3 = st.columns([2, 2, 1])
 
@@ -1068,6 +835,7 @@ with tab1:
                 key="yoy_show_table",
             )
 
+        # ── الرسم ──
         fig_yoy = plot_yoy(df_tank, yoy_line, VALUE_COLS, chart_mode=yoy_mode)
         st.plotly_chart(
             fig_yoy,
@@ -1084,6 +852,7 @@ with tab1:
             },
         )
 
+        # ── جدول المقارنة ──
         if show_yoy_table:
             yoy_tbl, yoy_label = yoy_summary_table(df_tank, yoy_line, VALUE_COLS)
 
@@ -1107,6 +876,7 @@ with tab1:
                 hide_index=True,
             )
 
+            # تصدير
             csv_yoy = yoy_tbl.to_csv(index=False).encode('utf-8-sig')
             st.download_button(
                 "⬇️ تحميل جدول المقارنة CSV",
@@ -1223,28 +993,29 @@ if can_view_camera:
 
                     with open(LOCAL_CAMERA_PATH, "rb") as f:
                         img_bytes = f.read()
-
+                    
                     st.image(img_bytes, use_container_width=True)
-
+                    
                     st.caption(f"🕐 {mtime.strftime('%Y-%m-%d %H:%M:%S')} — {len(img_bytes)//1024} KB")
                 else:
                     st.warning("⏳ لم يتم العثور على `live_camera.jpg` بعد.")
         else:
+            # ☁️ السحابة
             st_autorefresh(interval=20000, key="camera_refresh")
-
+            
             GITHUB_TOKEN = st.secrets.get("GITHUB_TOKEN", "")
             GITHUB_API_URL = f"https://api.github.com/repos/nasserab965-art/ajdabiya-control-system/contents/live_camera.jpg"
-
+            
             if not GITHUB_TOKEN:
                 st.error("❌ لم يتم العثور على GITHUB_TOKEN في إعدادات Streamlit Cloud.")
             else:
                 try:
                     headers = {
-                        "Authorization": f"token {GITHUB_TOKEN}",
+                        "Authorization": f"token {GITHUB_TOKEN}", 
                         "Cache-Control": "no-cache"
                     }
                     response = requests.get(GITHUB_API_URL, headers=headers, timeout=10)
-
+                    
                     if response.status_code == 200:
                         file_data = response.json()
                         content_b64 = file_data.get("content")
