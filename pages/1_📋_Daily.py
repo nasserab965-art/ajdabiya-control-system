@@ -10,6 +10,7 @@ import base64
 from datetime import datetime, date, timedelta
 from io import BytesIO
 import streamlit as st
+import requests
 
 # ═══════════════════════════════════════════════════════════
 # 🛡️ حماية الصفحة والتحقق من الصلاحيات
@@ -27,7 +28,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pandas as pd
 import plotly.graph_objects as go
 import fitz
-import requests
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from streamlit_autorefresh import st_autorefresh
@@ -37,9 +37,6 @@ from shared import check_login, apply_common_css, back_to_home_button, load_tabl
 st.set_page_config(page_title="التقرير اليومي", page_icon="📋", layout="wide")
 apply_common_css()
 
-# ═══════════════════════════════════════════════════════════
-# 🛑 إخفاء الشريط وتقليل المسافات العلوية + تكبير الأيقونات
-# ═══════════════════════════════════════════════════════════
 st.markdown("""
 <style>
     header[data-testid="stHeader"] { display: none !important; }
@@ -47,41 +44,13 @@ st.markdown("""
     [data-testid="stDecoration"] { display: none !important; }
     #MainMenu { visibility: hidden !important; }
     footer { visibility: hidden !important; }
-
-    .block-container {
-        padding-top: 1rem !important;
-        padding-bottom: 0rem !important;
-    }
-
-    div[data-testid="stTabs"] {
-        margin-top: -10px !important;
-    }
-
-    .modebar-container {
-        top: 15px !important;
-        right: 15px !important;
-    }
-    
-    .modebar-btn {
-        padding: 10px !important;
-        margin: 4px 2px !important;
-    }
-    
-    .modebar-btn svg {
-        width: 24px !important;
-        height: 24px !important;
-        transform: scale(1.3) !important;
-    }
-    
-    .modebar-group {
-        padding: 5px !important;
-        margin-bottom: 12px !important;
-    }
-    
-    .modebar {
-        padding: 8px !important;
-        border-radius: 8px !important;
-    }
+    .block-container { padding-top: 1rem !important; padding-bottom: 0rem !important; }
+    div[data-testid="stTabs"] { margin-top: -10px !important; }
+    .modebar-container { top: 15px !important; right: 15px !important; }
+    .modebar-btn { padding: 10px !important; margin: 4px 2px !important; }
+    .modebar-btn svg { width: 24px !important; height: 24px !important; transform: scale(1.3) !important; }
+    .modebar-group { padding: 5px !important; margin-bottom: 12px !important; }
+    .modebar { padding: 8px !important; border-radius: 8px !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -103,9 +72,6 @@ MAINJOB_SHEETS = [
 
 MIN_DATE = '2025-01-01'
 
-# ═══════════════════════════════════════════════════════════
-# 🖼️ دوال معالجة الصور
-# ═══════════════════════════════════════════════════════════
 def optimize_image(image_path, max_width=2500):
     try:
         img = Image.open(image_path)
@@ -178,9 +144,6 @@ def is_valid_image(image_path):
             pass
         return False
 
-# ═══════════════════════════════════════════════════════════
-# 🌟 دالة التحويل الذكية
-# ═══════════════════════════════════════════════════════════
 def convert_pdf_to_image():
     if not is_local_network:
         GITHUB_TOKEN = st.secrets.get("GITHUB_TOKEN", "")
@@ -226,9 +189,6 @@ def convert_pdf_to_image():
         except Exception as e:
             return False, f"❌ خطأ أثناء التحويل: {e}"
 
-# ═══════════════════════════════════════════════════════════
-# 🌟 تعريف الأعمدة بالاعتماد على الترتيب (index) وليس الاسم
-# ═══════════════════════════════════════════════════════════
 DATE_COL_INDEX = 0
 DATE_COL = 'DATE_INTERNAL'
 
@@ -241,9 +201,6 @@ VALUE_COLS = {
     'COL_RES': {'label': 'RES. LEVEL AJD', 'color': '#FFFFFF', 'index': 24},
 }
 
-# ═══════════════════════════════════════════════════════════
-# 📅 ألوان السنوات للمقارنة السنوية (YoY)
-# ═══════════════════════════════════════════════════════════
 YEAR_COLORS = {
     2025: '#4A90D9',
     2026: '#AFFF00',
@@ -346,7 +303,6 @@ def plot_tank_data(df, chart_type='lines+markers', year_label=''):
         hovermode='x unified', barmode=barmode,
         legend=dict(orientation='h', yanchor='bottom', y=1.02, xanchor='center', x=0.5, bgcolor='rgba(11, 30, 63, 0.9)', bordercolor='#4A90D9', borderwidth=2, font=dict(size=14, color='#FFFFFF')),
         margin=dict(l=70, r=30, t=100, b=70), height=550, dragmode='pan',
-        
         modebar=dict(
             orientation='v',
             bgcolor='rgba(11, 30, 63, 0.7)',
@@ -356,9 +312,6 @@ def plot_tank_data(df, chart_type='lines+markers', year_label=''):
     )
     return fig
 
-# ═══════════════════════════════════════════════════════════
-# 📅 دوال المقارنة السنوية (Year-over-Year)
-# ═══════════════════════════════════════════════════════════
 def plot_yoy(df, column_key, value_cols_meta, chart_mode='lines+markers'):
     meta  = value_cols_meta[column_key]
     label = meta['label']
@@ -545,9 +498,6 @@ with col_btn:
     if st.button("🏠 العودة للرئيسية", width="stretch", type="primary", key="back_top"):
         st.switch_page("app_main.py")
 
-# ═══════════════════════════════════════════════════════════
-# 🎯 بناء التبويبات بناءً على الصلاحيات
-# ═══════════════════════════════════════════════════════════
 can_view_camera = st.session_state.user_level in [1] 
 
 if can_view_camera:
@@ -775,9 +725,6 @@ with tab1:
                     except Exception as e:
                         st.info(f"ℹ️ تحميل Excel غير متاح الآن ({e}). استخدم CSV.")
 
-        # ═══════════════════════════════════════════════════════════
-        # 📅 المقارنة السنوية (Year-over-Year) — جديدة
-        # ═══════════════════════════════════════════════════════════
         st.markdown("---")
         st.markdown("## 📅 المقارنة السنوية (Year-over-Year)")
         st.caption("مقارنة قراءات نفس الخط عبر السنوات المختلفة على نفس المحور الزمني (يناير → ديسمبر).")
@@ -867,7 +814,6 @@ with tab1:
 if can_view_camera:
     with tab2:
         if is_local_network:
-            # 🏢 المحلي
             import cv2
             st_autorefresh(interval=20000, key="local_camera_refresh")
             if os.path.exists(LOCAL_CAMERA_PATH):
@@ -875,7 +821,7 @@ if can_view_camera:
             else:
                 st.warning("⏳ لم يتم العثور على `live_camera.jpg` بعد.")
         else:
-            # ☁️ السحابة
+            # ☁️ السحابة: جلب الصورة كبيانات (Bytes) لإجبار المتصفح على تحديثها
             st_autorefresh(interval=5000, key="camera_refresh")
             st.markdown("<h3 style='text-align: center;'>📹 الكاميرا المباشرة</h3>", unsafe_allow_html=True)
             
@@ -884,10 +830,16 @@ if can_view_camera:
             RAW_URL = f"https://raw.githubusercontent.com/nasserab965-art/ajdabiya-control-system/main/live_camera.jpg?t={timestamp}"
             
             try:
-                st.image(RAW_URL, use_container_width=True)
-                st.success(f"🟢 متصل - آخر تحديث: {datetime.now().strftime('%H:%M:%S')}")
+                response = requests.get(RAW_URL, timeout=10)
+                if response.status_code == 200:
+                    # استخدام st.empty() لمنع الوميض
+                    img_placeholder = st.empty()
+                    img_placeholder.image(response.content, use_container_width=True)
+                    st.success(f"🟢 متصل - آخر تحديث: {datetime.now().strftime('%H:%M:%S')}")
+                else:
+                    st.error(f"⚠️ فشل جلب الصورة. كود: {response.status_code}")
             except Exception as e:
-                st.error(f"❌ خطأ في تحميل الصورة: {e}")
+                st.error(f"❌ خطأ: {e}")
 
 st.markdown("---")
 st.markdown("## 📊 الفاقد فى كميات المياه بخزان اجدابيا= الداخل للخزان - (الخارج من الخزان + الزيادة فى المخزون +البخر)")
