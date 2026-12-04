@@ -367,10 +367,6 @@ def plot_tank_data(df, chart_type='lines+markers', year_label=''):
 # 📅 دوال المقارنة السنوية (Year-over-Year)
 # ═══════════════════════════════════════════════════════════
 def plot_yoy(df, column_key, value_cols_meta, chart_mode='lines+markers'):
-    """
-    يرسم مقارنة سنوية لعمود واحد.
-    كل سنة تُرسم على نفس المحور السيني (MM-DD) بلون مميز.
-    """
     meta  = value_cols_meta[column_key]
     label = meta['label']
 
@@ -379,7 +375,6 @@ def plot_yoy(df, column_key, value_cols_meta, chart_mode='lines+markers'):
     d['month'] = d['DATE_INTERNAL'].dt.month
     d['day']   = d['DATE_INTERNAL'].dt.day
 
-    # تاريخ مرجعي موحّد (سنة كبيسة 2024 لتجنّب 29 فبراير)
     d['mmdd'] = pd.to_datetime(
         dict(year=2024, month=d['month'], day=d['day']), errors='coerce'
     )
@@ -430,7 +425,7 @@ def plot_yoy(df, column_key, value_cols_meta, chart_mode='lines+markers'):
         font=dict(color='#E8F4FD', size=13, family='Arial'),
         xaxis=dict(
             title='📅 الشهر',
-            tickformat='%b',      # Jan, Feb, Mar ...
+            tickformat='%b',
             dtick='M1',
             gridcolor='rgba(74,144,217,0.25)',
             showline=True, linecolor='#4A90D9', linewidth=2,
@@ -463,11 +458,7 @@ def plot_yoy(df, column_key, value_cols_meta, chart_mode='lines+markers'):
     )
     return fig
 
-
 def yoy_summary_table(df, column_key, value_cols_meta):
-    """
-    جدول يقارن متوسط/مجموع/أعلى/أدنى كل سنة لنفس العمود.
-    """
     label = value_cols_meta[column_key]['label']
     d = df[['DATE_INTERNAL', column_key]].dropna().copy()
     d['year'] = d['DATE_INTERNAL'].dt.year
@@ -487,7 +478,6 @@ def yoy_summary_table(df, column_key, value_cols_meta):
 
     tbl = pd.DataFrame(rows).sort_values('السنة').reset_index(drop=True)
 
-    # نسبة التغير عن السنة السابقة
     if len(tbl) > 1:
         tbl['التغير % عن السابق'] = (
             tbl['المتوسط'].pct_change() * 100
@@ -496,7 +486,6 @@ def yoy_summary_table(df, column_key, value_cols_meta):
         tbl['التغير % عن السابق'] = None
 
     return tbl, label
-
 
 def render_tank_stats(df):
     valid_items = []
@@ -566,7 +555,6 @@ with col_btn:
 # ═══════════════════════════════════════════════════════════
 # 🎯 بناء التبويبات بناءً على الصلاحيات
 # ═══════════════════════════════════════════════════════════
-# صلاحية عرض الكاميرات المباشرة (اجعلها 1 فقط للمدير)
 can_view_camera = st.session_state.user_level in [1] 
 
 if can_view_camera:
@@ -887,7 +875,6 @@ with tab1:
             )
 
 if can_view_camera:
-    if can_view_camera:
     with tab2:
         if is_local_network:
             # 🏢 المحلي: البث الحي
