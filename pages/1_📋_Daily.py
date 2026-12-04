@@ -18,7 +18,6 @@ if 'user_level' not in st.session_state or st.session_state.user_level == 0:
     st.error("⛔ غير مصرح لك بالدخول. يرجى تسجيل الدخول أولاً.")
     st.stop()
 
-# صلاحية دخول صفحة التقرير اليومى (مسموح للمستويات 1 ,2 ,3 ,4)
 if st.session_state.user_level not in [1, 2, 3, 4]:
     st.error("⛔ عذراً، حسابك لا يملك الصلاحية لعرض هذه الصفحة.")
     st.stop()
@@ -35,12 +34,7 @@ from streamlit_autorefresh import st_autorefresh
 
 from shared import check_login, apply_common_css, back_to_home_button, load_table
 
-st.set_page_config(
-    page_title="التقرير اليومي",
-    page_icon="📋",
-    layout="wide"
-)
-
+st.set_page_config(page_title="التقرير اليومي", page_icon="📋", layout="wide")
 apply_common_css()
 
 # ═══════════════════════════════════════════════════════════
@@ -63,7 +57,6 @@ st.markdown("""
         margin-top: -10px !important;
     }
 
-    /* ⬇️ تكبير أيقونات شريط أدوات Plotly (Modebar) وتباعدها ⬇️ */
     .modebar-container {
         top: 15px !important;
         right: 15px !important;
@@ -252,12 +245,12 @@ VALUE_COLS = {
 # 📅 ألوان السنوات للمقارنة السنوية (YoY)
 # ═══════════════════════════════════════════════════════════
 YEAR_COLORS = {
-    2025: '#4A90D9',   # أزرق
-    2026: '#AFFF00',   # أخضر فسفوري
-    2027: '#F9CA24',   # أصفر
-    2028: '#FF6B6B',   # أحمر
-    2029: '#B084FF',   # بنفسجي
-    2030: '#00E5FF',   # سماوي
+    2025: '#4A90D9',
+    2026: '#AFFF00',
+    2027: '#F9CA24',
+    2028: '#FF6B6B',
+    2029: '#B084FF',
+    2030: '#00E5FF',
 }
 
 @st.cache_data(ttl=10, show_spinner=False)
@@ -367,10 +360,6 @@ def plot_tank_data(df, chart_type='lines+markers', year_label=''):
 # 📅 دوال المقارنة السنوية (Year-over-Year)
 # ═══════════════════════════════════════════════════════════
 def plot_yoy(df, column_key, value_cols_meta, chart_mode='lines+markers'):
-    """
-    يرسم مقارنة سنوية لعمود واحد.
-    كل سنة تُرسم على نفس المحور السيني (MM-DD) بلون مميز.
-    """
     meta  = value_cols_meta[column_key]
     label = meta['label']
 
@@ -379,7 +368,6 @@ def plot_yoy(df, column_key, value_cols_meta, chart_mode='lines+markers'):
     d['month'] = d['DATE_INTERNAL'].dt.month
     d['day']   = d['DATE_INTERNAL'].dt.day
 
-    # تاريخ مرجعي موحّد (سنة كبيسة 2024 لتجنّب 29 فبراير)
     d['mmdd'] = pd.to_datetime(
         dict(year=2024, month=d['month'], day=d['day']), errors='coerce'
     )
@@ -430,7 +418,7 @@ def plot_yoy(df, column_key, value_cols_meta, chart_mode='lines+markers'):
         font=dict(color='#E8F4FD', size=13, family='Arial'),
         xaxis=dict(
             title='📅 الشهر',
-            tickformat='%b',      # Jan, Feb, Mar ...
+            tickformat='%b',
             dtick='M1',
             gridcolor='rgba(74,144,217,0.25)',
             showline=True, linecolor='#4A90D9', linewidth=2,
@@ -463,11 +451,7 @@ def plot_yoy(df, column_key, value_cols_meta, chart_mode='lines+markers'):
     )
     return fig
 
-
 def yoy_summary_table(df, column_key, value_cols_meta):
-    """
-    جدول يقارن متوسط/مجموع/أعلى/أدنى كل سنة لنفس العمود.
-    """
     label = value_cols_meta[column_key]['label']
     d = df[['DATE_INTERNAL', column_key]].dropna().copy()
     d['year'] = d['DATE_INTERNAL'].dt.year
@@ -487,7 +471,6 @@ def yoy_summary_table(df, column_key, value_cols_meta):
 
     tbl = pd.DataFrame(rows).sort_values('السنة').reset_index(drop=True)
 
-    # نسبة التغير عن السنة السابقة
     if len(tbl) > 1:
         tbl['التغير % عن السابق'] = (
             tbl['المتوسط'].pct_change() * 100
@@ -496,7 +479,6 @@ def yoy_summary_table(df, column_key, value_cols_meta):
         tbl['التغير % عن السابق'] = None
 
     return tbl, label
-
 
 def render_tank_stats(df):
     valid_items = []
@@ -566,7 +548,6 @@ with col_btn:
 # ═══════════════════════════════════════════════════════════
 # 🎯 بناء التبويبات بناءً على الصلاحيات
 # ═══════════════════════════════════════════════════════════
-# صلاحية عرض الكاميرات المباشرة (اجعلها 1 فقط للمدير)
 can_view_camera = st.session_state.user_level in [1] 
 
 if can_view_camera:
@@ -835,7 +816,6 @@ with tab1:
                 key="yoy_show_table",
             )
 
-        # ── الرسم ──
         fig_yoy = plot_yoy(df_tank, yoy_line, VALUE_COLS, chart_mode=yoy_mode)
         st.plotly_chart(
             fig_yoy,
@@ -852,7 +832,6 @@ with tab1:
             },
         )
 
-        # ── جدول المقارنة ──
         if show_yoy_table:
             yoy_tbl, yoy_label = yoy_summary_table(df_tank, yoy_line, VALUE_COLS)
 
@@ -876,7 +855,6 @@ with tab1:
                 hide_index=True,
             )
 
-            # تصدير
             csv_yoy = yoy_tbl.to_csv(index=False).encode('utf-8-sig')
             st.download_button(
                 "⬇️ تحميل جدول المقارنة CSV",
@@ -889,147 +867,27 @@ with tab1:
 if can_view_camera:
     with tab2:
         if is_local_network:
+            # 🏢 المحلي
             import cv2
-
-            def _open_streamlit_camera():
-                for backend, name in [
-                    (cv2.CAP_DSHOW, "DSHOW"),
-                    (cv2.CAP_MSMF,  "MSMF"),
-                    (cv2.CAP_ANY,   "ANY"),
-                ]:
-                    for idx in range(4):
-                        try:
-                            cap = cv2.VideoCapture(idx, backend)
-                            if not cap.isOpened():
-                                cap.release()
-                                continue
-                            cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
-                            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
-                            cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc('M','J','P','G'))
-                            cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-                            time.sleep(0.2)
-                            ok = False
-                            for _ in range(3):
-                                ret, f = cap.read()
-                                if ret and f is not None and f.size > 0:
-                                    ok = True
-                                    break
-                                time.sleep(0.1)
-                            if ok:
-                                return cap, f"{name} (index={idx})"
-                            cap.release()
-                        except Exception:
-                            pass
-                return None, None
-
-            c1, c2, c3 = st.columns([3, 1, 1])
-            with c1:
-                st.markdown("<div style='color:#4A90D9;font-weight:bold;padding-top:8px;'>📺 وضع المزج الذكي: بث حي + خطة بديلة تلقائية</div>", unsafe_allow_html=True)
-            with c2:
-                if st.button("🔄 إعادة محاولة", width="stretch", key="retry_cam"):
-                    st.rerun()
-            with c3:
-                show_fallback_only = st.checkbox("📸 صورة فقط", value=False, key="fallback_only")
-
-            st.markdown("---")
-
-            if not show_fallback_only:
-                cap, info = _open_streamlit_camera()
-
-                if cap is not None and cap.isOpened():
-                    st.success(f"🟢 بث حي — {info}")
-                    frame_ph = st.empty()
-                    stop_ph = st.empty()
-                    stop_clicked = stop_ph.button("⏹️ إيقاف البث", key="stop_stream_btn")
-
-                    if not stop_clicked:
-                        fail_count = 0
-                        try:
-                            while fail_count < 30:
-                                ret, frame = cap.read()
-                                if not ret or frame is None:
-                                    fail_count += 1
-                                    time.sleep(0.1)
-                                    continue
-                                fail_count = 0
-                                frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                                frame_ph.image(frame_rgb, channels="RGB", use_container_width=True)
-                                time.sleep(0.03)
-                        except Exception:
-                            pass
-                        finally:
-                            try:
-                                cap.release()
-                            except Exception:
-                                pass
-                    else:
-                        try:
-                            cap.release()
-                        except Exception:
-                            pass
-                        st.rerun()
-                else:
-                    st.warning("🟡 الكاميرا مشغولة الآن (ربما يلتقط السكربت الخارجي صورة). سيعرض آخر صورة محفوظة — أعد المحاولة بعد ثانية.")
-                    if os.path.exists(LOCAL_CAMERA_PATH):
-                        mtime = datetime.fromtimestamp(os.path.getmtime(LOCAL_CAMERA_PATH))
-                        age = (datetime.now() - mtime).total_seconds()
-                        st.caption(f"📸 آخر لقطة: {mtime.strftime('%H:%M:%S')} (قبل {int(age)}ث)")
-                        with open(LOCAL_CAMERA_PATH, "rb") as f:
-                            st.image(f.read(), use_container_width=True)
-                    else:
-                        st.info("⏳ لم يتم العثور على `live_camera.jpg` بعد.")
-                    st_autorefresh(interval=2000, key="auto_retry_cam")
+            st_autorefresh(interval=20000, key="local_camera_refresh")
+            if os.path.exists(LOCAL_CAMERA_PATH):
+                st.image(LOCAL_CAMERA_PATH, use_container_width=True)
             else:
-                st_autorefresh(interval=20000, key="local_camera_refresh")
-                if os.path.exists(LOCAL_CAMERA_PATH):
-                    mtime = datetime.fromtimestamp(os.path.getmtime(LOCAL_CAMERA_PATH))
-                    age = (datetime.now() - mtime).total_seconds()
-                    if age <= 90:
-                        st.success(f"🟢 آخر لقطة قبل {int(age)} ثانية ({mtime.strftime('%H:%M:%S')})")
-                    elif age <= 300:
-                        st.warning(f"🟡 آخر لقطة قبل {int(age//60)} دقيقة")
-                    else:
-                        st.error(f"🔴 آخر لقطة قبل {int(age//60)} دقيقة — تأكد من تشغيل `camera_capture.py`")
-
-                    with open(LOCAL_CAMERA_PATH, "rb") as f:
-                        img_bytes = f.read()
-                    
-                    st.image(img_bytes, use_container_width=True)
-                    
-                    st.caption(f"🕐 {mtime.strftime('%Y-%m-%d %H:%M:%S')} — {len(img_bytes)//1024} KB")
-                else:
-                    st.warning("⏳ لم يتم العثور على `live_camera.jpg` بعد.")
+                st.warning("⏳ لم يتم العثور على `live_camera.jpg` بعد.")
         else:
             # ☁️ السحابة
-            st_autorefresh(interval=20000, key="camera_refresh")
+            st_autorefresh(interval=5000, key="camera_refresh")
+            st.markdown("<h3 style='text-align: center;'>📹 الكاميرا المباشرة</h3>", unsafe_allow_html=True)
             
-            GITHUB_TOKEN = st.secrets.get("GITHUB_TOKEN", "")
-            GITHUB_API_URL = f"https://api.github.com/repos/nasserab965-art/ajdabiya-control-system/contents/live_camera.jpg?ref={int(time.time())}"
+            import time as time_module
+            timestamp = int(time_module.time())
+            RAW_URL = f"https://raw.githubusercontent.com/nasserab965-art/ajdabiya-control-system/main/live_camera.jpg?t={timestamp}"
             
-            if not GITHUB_TOKEN:
-                st.error("❌ لم يتم العثور على GITHUB_TOKEN في إعدادات Streamlit Cloud.")
-            else:
-                try:
-                    headers = {
-                        "Authorization": f"token {GITHUB_TOKEN}", 
-                        "Cache-Control": "no-cache"
-                    }
-                    response = requests.get(GITHUB_API_URL, headers=headers, timeout=10)
-                    
-                    if response.status_code == 200:
-                        file_data = response.json()
-                        content_b64 = file_data.get("content")
-                        if content_b64:
-                            img_bytes = base64.b64decode(content_b64)
-                            img = Image.open(BytesIO(img_bytes))
-                            st.image(img, use_container_width=True)
-                            st.info("⏱️ يتم تحديث هذه الصورة تلقائياً كل 20 ثانية.")
-                        else:
-                            st.warning("⚠️ الصورة موجودة لكن لا تحتوي على بيانات.")
-                    else:
-                        st.warning(f"⚠️ فشل جلب الصورة. كود الخطأ: {response.status_code}")
-                except Exception as e:
-                    st.error(f"❌ حدث خطأ: {e}")
+            try:
+                st.image(RAW_URL, use_container_width=True)
+                st.success(f"🟢 متصل - آخر تحديث: {datetime.now().strftime('%H:%M:%S')}")
+            except Exception as e:
+                st.error(f"❌ خطأ في تحميل الصورة: {e}")
 
 st.markdown("---")
 st.markdown("## 📊 الفاقد فى كميات المياه بخزان اجدابيا= الداخل للخزان - (الخارج من الخزان + الزيادة فى المخزون +البخر)")
