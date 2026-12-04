@@ -887,8 +887,10 @@ with tab1:
             )
 
 if can_view_camera:
+    if can_view_camera:
     with tab2:
         if is_local_network:
+            # 🏢 المحلي: البث الحي
             import cv2
 
             def _open_streamlit_camera():
@@ -969,7 +971,7 @@ if can_view_camera:
                             pass
                         st.rerun()
                 else:
-                    st.warning("🟡 الكاميرا مشغولة الآن (ربما يلتقط السكربت الخارجي صورة). سيعرض آخر صورة محفوظة — أعد المحاولة بعد ثانية.")
+                    st.warning("🟡 الكاميرا مشغولة الآن. سيعرض آخر صورة محفوظة.")
                     if os.path.exists(LOCAL_CAMERA_PATH):
                         mtime = datetime.fromtimestamp(os.path.getmtime(LOCAL_CAMERA_PATH))
                         age = (datetime.now() - mtime).total_seconds()
@@ -1001,7 +1003,7 @@ if can_view_camera:
                     st.warning("⏳ لم يتم العثور على `live_camera.jpg` بعد.")
         else:
             # ☁️ السحابة
-            st_autorefresh(interval=20000, key="camera_refresh")
+            st_autorefresh(interval=5000, key="camera_refresh")
             
             GITHUB_TOKEN = st.secrets.get("GITHUB_TOKEN", "")
             GITHUB_API_URL = f"https://api.github.com/repos/nasserab965-art/ajdabiya-control-system/contents/live_camera.jpg"
@@ -1010,11 +1012,11 @@ if can_view_camera:
                 st.error("❌ لم يتم العثور على GITHUB_TOKEN في إعدادات Streamlit Cloud.")
             else:
                 try:
-            headers = {
-                      "Authorization": f"token {GITHUB_TOKEN}", 
-                      "Cache-Control": "no-cache, no-store, must-revalidate",
-                      "Pragma": "no-cache",
-                      "Expires": "0"
+                    headers = {
+                        "Authorization": f"token {GITHUB_TOKEN}", 
+                        "Cache-Control": "no-cache, no-store, must-revalidate",
+                        "Pragma": "no-cache",
+                        "Expires": "0"
                     }
                     response = requests.get(GITHUB_API_URL, headers=headers, timeout=10)
                     
@@ -1025,17 +1027,10 @@ if can_view_camera:
                             img_bytes = base64.b64decode(content_b64)
                             img = Image.open(BytesIO(img_bytes))
                             st.image(img, use_container_width=True)
-                            st.info("⏱️ يتم تحديث هذه الصورة تلقائياً كل 20 ثانية.")
+                            st.info("⏱️ يتم تحديث هذه الصورة تلقائياً.")
                         else:
                             st.warning("⚠️ الصورة موجودة لكن لا تحتوي على بيانات.")
                     else:
                         st.warning(f"⚠️ فشل جلب الصورة. كود الخطأ: {response.status_code}")
                 except Exception as e:
                     st.error(f"❌ حدث خطأ: {e}")
-
-st.markdown("---")
-st.markdown("## 📊 الفاقد فى كميات المياه بخزان اجدابيا= الداخل للخزان - (الخارج من الخزان + الزيادة فى المخزون +البخر)")
-col1, col2, col3 = st.columns([1, 2, 1])
-with col3:
-    if st.button("🏠 العودة للرئيسية", width="stretch", type="primary", key="back_bottom"):
-        st.switch_page("app_main.py")
