@@ -1010,9 +1010,11 @@ if can_view_camera:
                 st.error("❌ لم يتم العثور على GITHUB_TOKEN في إعدادات Streamlit Cloud.")
             else:
                 try:
-                    headers = {
-                        "Authorization": f"token {GITHUB_TOKEN}", 
-                        "Cache-Control": "no-cache"
+                   headers = {
+                      "Authorization": f"token {GITHUB_TOKEN}", 
+                      "Cache-Control": "no-cache, no-store, must-revalidate",
+                      "Pragma": "no-cache",
+                      "Expires": "0"
                     }
                     response = requests.get(GITHUB_API_URL, headers=headers, timeout=10)
                     
