@@ -1004,7 +1004,7 @@ if can_view_camera:
             st_autorefresh(interval=20000, key="camera_refresh")
             
             GITHUB_TOKEN = st.secrets.get("GITHUB_TOKEN", "")
-            GITHUB_API_URL = f"https://api.github.com/repos/nasserab965-art/ajdabiya-control-system/contents/live_camera.jpg?ref={int(time.time())}"
+            GITHUB_API_URL = f"https://api.github.com/repos/nasserab965-art/ajdabiya-control-system/contents/live_camera.jpg"
             
             if not GITHUB_TOKEN:
                 st.error("❌ لم يتم العثور على GITHUB_TOKEN في إعدادات Streamlit Cloud.")
