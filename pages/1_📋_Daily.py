@@ -1,197 +1,28 @@
-import sys
-import os
-import platform
-import time
-import base64
-from datetime import datetime, date
-from io import BytesIO
 import streamlit as st
-
-if 'user_level' not in st.session_state or st.session_state.user_level == 0:
-    st.error("⛔ غير مصرح لك بالدخول.")
-    st.stop()
-if st.session_state.user_level not in [1, 2, 3, 4]:
-    st.stop()
-
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-import pandas as pd
-import plotly.graph_objects as go
-import fitz
 import requests
-import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from datetime import datetime
 from streamlit_autorefresh import st_autorefresh
-from shared import apply_common_css
 
-st.set_page_config(page_title="التقرير اليومي", page_icon="📋", layout="wide")
-apply_common_css()
+st.set_page_config(page_title="كاميرا غرفة التحكم", layout="wide")
 
-st.markdown("""
-<style>
-    header[data-testid="stHeader"] { display: none !important; }
-    .block-container { padding-top: 1rem !important; }
-    .modebar-btn svg { width: 24px !important; height: 24px !important; }
-</style>
-""", unsafe_allow_html=True)
+st.markdown("<h1 style='text-align: center;'>📹 الكاميرا المباشرة</h1>", unsafe_allow_html=True)
 
-is_local_network = platform.system() == "Windows"
-NETWORK_PDF_PATH = r'\\CTRL-ROOM\ctsh\Daily_rep.pdf'
-LOCAL_IMAGE_PATH = 'Daily_rep.png'
-LOCAL_CAMERA_PATH = 'live_camera.jpg'
-MAINJOB_PATH = 'mainjob.xlsx'
-MAINJOB_SHEETS = ['my_job - 2025', 'my_job2 - 2026', 'my_job - 2027', 'my_job - 2028', 'my_job - 2029', 'my_job - 2030']
-MIN_DATE = '2025-01-01'
+# تحديث الصفحة تلقائياً كل 5 ثوانٍ
+st_autorefresh(interval=5000, key="camera_refresh")
 
-def optimize_image(image_path, max_width=2500):
-    try:
-        img = Image.open(image_path)
-        if img.width > max_width:
-            ratio = max_width / img.width
-            img = img.resize((max_width, int(img.height * ratio)), Image.LANCZOS)
-        img.save(image_path, optimize=True, quality=92)
-    except Exception: pass
+# رابط الصورة المباشر مع إضافة بصمة زمنية لكسر الكاش
+timestamp = int(datetime.now().timestamp())
+image_url = f"https://raw.githubusercontent.com/nasserab965-art/ajdabiya-control-system/main/live_camera.jpg?t={timestamp}"
 
-def add_timestamp_to_image(image_path):
-    try:
-        img = Image.open(image_path).convert("RGB")
-        draw = ImageDraw.Draw(img)
-        ts = datetime.now().strftime("%Y-%m-%d  %H:%M")
-        draw.text((12, 12), ts, fill=(200, 0, 0))
-        img.save(image_path, optimize=True, quality=92)
-    except Exception: pass
-
-def is_valid_image(image_path):
-    try:
-        if not os.path.exists(image_path) or os.path.getsize(image_path) == 0: return False
-        with Image.open(image_path) as img: img.verify()
-        return True
-    except Exception:
-        if os.path.exists(image_path): os.remove(image_path)
-        return False
-
-def convert_pdf_to_image():
-    if not is_local_network:
-        GITHUB_TOKEN = st.secrets.get("GITHUB_TOKEN", "")
-        if not GITHUB_TOKEN: return False, "❌ لم يتم العثور على GITHUB_TOKEN"
-        try:
-            headers = {"Authorization": f"token {GITHUB_TOKEN}"}
-            url = "https://api.github.com/repos/nasserab965-art/ajdibiya-control-system/contents/Daily_rep.pdf"
-            response = requests.get(url, headers=headers, timeout=10)
-            if response.status_code == 200:
-                content_b64 = response.json().get("content")
-                if content_b64:
-                    doc = fitz.open(stream=base64.b64decode(content_b64), filetype="pdf")
-                    pix = doc[0].get_pixmap(matrix=fitz.Matrix(3, 3), alpha=False)
-                    pix.save(LOCAL_IMAGE_PATH)
-                    doc.close()
-                    optimize_image(LOCAL_IMAGE_PATH)
-                    add_timestamp_to_image(LOCAL_IMAGE_PATH)
-                    return True, "✅ تم التحديث"
-            return False, f"⚠️ خطأ: {response.status_code}"
-        except Exception as e: return False, str(e)
+try:
+    # محاولة جلب الصورة من الرابط المباشر
+    response = requests.get(image_url, timeout=10)
+    
+    if response.status_code == 200:
+        st.image(response.content, use_container_width=True)
+        st.success(f"🟢 تم جلب الصورة بنجاح - التحديث التلقائي يعمل (آخر تحديث: {datetime.now().strftime('%H:%M:%S')})")
     else:
-        if not os.path.exists(NETWORK_PDF_PATH): return False, "❌ المسار غير موجود"
-        try:
-            doc = fitz.open(NETWORK_PDF_PATH)
-            pix = doc[0].get_pixmap(matrix=fitz.Matrix(3, 3), alpha=False)
-            pix.save(LOCAL_IMAGE_PATH)
-            doc.close()
-            optimize_image(LOCAL_IMAGE_PATH)
-            add_timestamp_to_image(LOCAL_IMAGE_PATH)
-            return True, "✅ تم التحديث"
-        except Exception as e: return False, str(e)
-
-DATE_COL = 'DATE_INTERNAL'
-VALUE_COLS = {
-    'COL_SS':  {'label': 'S/S TOT AJD', 'color': '#F9CA24', 'index': 14},
-    'COL_TB':  {'label': 'T/B TOT AJD', 'color': '#AFFF00', 'index': 16},
-    'COL_AB':  {'label': 'A/B TOT AJD', 'color': '#4A90D9', 'index': 20},
-    'COL_AS':  {'label': 'A/S TOT AJD', 'color': '#FF6B6B', 'index': 21},
-    'COL_LOS': {'label': 'AJD_LOSES', 'color': '#FFFB6B', 'index': 29},
-    'COL_RES': {'label': 'RES. LEVEL AJD', 'color': '#FFFFFF', 'index': 24},
-}
-
-@st.cache_data(ttl=10, show_spinner=False)
-def load_tank_data(path, sheet_names):
-    frames = []
-    for sheet in sheet_names:
-        try:
-            raw = pd.read_excel(path, sheet_name=sheet, header=None)
-            if raw.empty or raw.shape[1] <= 29: continue
-            data = pd.DataFrame()
-            data[DATE_COL] = pd.to_datetime(raw.iloc[:, 0], errors='coerce')
-            for key, meta in VALUE_COLS.items():
-                data[key] = pd.to_numeric(raw.iloc[:, meta['index']], errors='coerce')
-            data = data.dropna(subset=[DATE_COL]).dropna(how='all', subset=list(VALUE_COLS.keys()))
-            if not data.empty:
-                data['_sheet'] = sheet
-                frames.append(data)
-        except Exception: pass
-    if not frames: return None, "لا توجد بيانات"
-    combined = pd.concat(frames, ignore_index=True)
-    combined = combined[combined[DATE_COL] >= pd.to_datetime(MIN_DATE)]
-    combined = combined.sort_values([DATE_COL, '_sheet']).drop_duplicates(subset=[DATE_COL], keep='last').drop(columns=['_sheet']).sort_values(DATE_COL)
-    return combined.reset_index(drop=True), "تم التحميل"
-
-col_title, col_btn = st.columns([3, 1])
-with col_title:
-    st.markdown("<h2 style='color: #1A5276;'>📋 التقرير اليومي + 📹 المباشر</h2>", unsafe_allow_html=True)
-with col_btn:
-    if st.button("🏠 العودة للرئيسية", use_container_width=True, type="primary"):
-        st.switch_page("app_main.py")
-
-can_view_camera = st.session_state.user_level in [1] 
-
-if can_view_camera:
-    tab1, tab2 = st.tabs(["📋 التقرير اليومي", "📹 المباشر"])
-else:
-    tab1, = st.tabs(["📋 التقرير اليومي"])
-
-with tab1:
-    st.markdown("### 📋 التقرير اليومي - Daily_rep")
-    if not is_valid_image(LOCAL_IMAGE_PATH) or (is_local_network and os.path.exists(NETWORK_PDF_PATH) and os.path.getmtime(NETWORK_PDF_PATH) > os.path.getmtime(LOCAL_IMAGE_PATH)):
-        with st.spinner('🔄 جاري التحديث...'): convert_pdf_to_image()
-    
-    col1, col2 = st.columns([1, 1])
-    with col1:
-        if st.button("🔄 إعادة توليد التقرير", use_container_width=True, type="primary"):
-            ok, msg = convert_pdf_to_image()
-            if ok: st.success(msg); st.rerun()
-            else: st.error(msg)
-    with col2:
-        if os.path.exists(LOCAL_IMAGE_PATH):
-            mtime = datetime.fromtimestamp(os.path.getmtime(LOCAL_IMAGE_PATH))
-            st.info(f"📅 آخر تحديث: {mtime.strftime('%Y-%m-%d %H:%M')}")
-
-    st.markdown("---")
-    if os.path.exists(LOCAL_IMAGE_PATH):
-        st.image(LOCAL_IMAGE_PATH, use_container_width=True)
-    
-    st.markdown("---")
-    st.markdown("## 📊 قراءات الخطوط")
-    df_tank, load_info = load_tank_data(MAINJOB_PATH, MAINJOB_SHEETS)
-    if df_tank is not None:
-        st.dataframe(df_tank.tail(20), use_container_width=True)
-
-if can_view_camera:
-    with tab2:
-        if is_local_network:
-            st_autorefresh(interval=20000, key="local_cam")
-            if os.path.exists(LOCAL_CAMERA_PATH):
-                st.image(LOCAL_CAMERA_PATH, use_container_width=True)
-            else:
-                st.warning("لم يتم العثور على صورة محلية")
-        else:
-            st_autorefresh(interval=5000, key="cloud_cam")
-            timestamp = int(time.time())
-            RAW_URL = f"https://raw.githubusercontent.com/nasserab965-art/ajdabiya-control-system/main/live_camera.jpg?t={timestamp}"
-            try:
-                st.image(RAW_URL, use_container_width=True)
-                st.info("⏱️ يتم التحديث تلقائياً.")
-            except Exception as e:
-                st.error(f"❌ خطأ في تحميل الصورة: {e}")
-
-st.markdown("---")
-if st.button("🏠 العودة للرئيسية", use_container_width=True, type="primary", key="back_bottom"):
-    st.switch_page("app_main.py")
+        st.error(f"⚠️ فشل جلب الصورة. كود الخطأ: {response.status_code}")
+        
+except Exception as e:
+    st.error(f"❌ حدث خطأ أثناء الاتصال: {e}")
