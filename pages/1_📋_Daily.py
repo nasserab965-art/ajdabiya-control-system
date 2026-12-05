@@ -875,19 +875,38 @@ if can_view_camera:
             else:
                 st.warning("⏳ لم يتم العثور على `live_camera.jpg` بعد.")
         else:
-            # ☁️ السحابة
-            st_autorefresh(interval=5000, key="camera_refresh")
-            st.markdown("<h3 style='text-align: center;'>📹 الكاميرا المباشرة</h3>", unsafe_allow_html=True)
+            # ☁️ السحابة (الحل الجذري لتجاوز الكاش)
+            st_autorefresh(interval=10000, key="camera_refresh")
+            st.markdown("<h3 style='text-align: center;'>📹 الكاميرا المباشرة (سحابي)</h3>", unsafe_allow_html=True)
             
-            import time as time_module
-            timestamp = int(time_module.time())
-            RAW_URL = f"https://raw.githubusercontent.com/nasserab965-art/ajdabiya-control-system/main/live_camera.jpg?t={timestamp}"
+            GITHUB_TOKEN = st.secrets.get("GITHUB_TOKEN", "")
             
-            try:
-                st.image(RAW_URL, use_container_width=True)
-                st.success(f"🟢 متصل - آخر تحديث: {datetime.now().strftime('%H:%M:%S')}")
-            except Exception as e:
-                st.error(f"❌ خطأ في تحميل الصورة: {e}")
+            if not GITHUB_TOKEN:
+                st.error("❌ لم يتم العثور على GITHUB_TOKEN في إعدادات Streamlit Cloud.")
+            else:
+                # نستخدم واجهة API لجلب الملف كبيانات (Base64) بدلاً من الرابط
+                API_URL = "https://api.github.com/repos/nasserab965-art/ajdabiya-control-system/contents/live_camera.jpg"
+                headers = {
+                    "Authorization": f"token {GITHUB_TOKEN}",
+                    "Accept": "application/vnd.github.v3+json"
+                }
+                
+                try:
+                    # إضافة رقم عشوائي لكسر أي كاش على مستوى الطلب
+                    response = requests.get(f"{API_URL}?t={int(time.time())}", headers=headers, timeout=10)
+                    
+                    if response.status_code == 200:
+                        file_data = response.json()
+                        content_b64 = file_data.get("content")
+                        if content_b64:
+                            # تحويل البيانات إلى صورة وعرضها فوراً
+                            img_bytes = base64.b64decode(content_b64)
+                            st.image(img_bytes, use_container_width=True)
+                            st.success(f"🟢 متصل - آخر تحديث: {datetime.now().strftime('%H:%M:%S')}")
+                    else:
+                        st.warning(f"⚠️ فشل جلب الصورة. كود: {response.status_code}")
+                except Exception as e:
+                    st.error(f"❌ خطأ في الاتصال: {e}")
 
 st.markdown("---")
 st.markdown("## 📊 الفاقد فى كميات المياه بخزان اجدابيا= الداخل للخزان - (الخارج من الخزان + الزيادة فى المخزون +البخر)")
