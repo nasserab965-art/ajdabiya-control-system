@@ -585,19 +585,15 @@ with tab1:
 
     st.markdown("### 📋 التقرير اليومي - Daily_rep")
 
-    if not is_valid_image(LOCAL_IMAGE_PATH):
-        if os.path.exists(LOCAL_IMAGE_PATH):
-            os.remove(LOCAL_IMAGE_PATH)
-            
-    if os.path.exists(LOCAL_IMAGE_PATH) and is_local_network:
-        if os.path.exists(NETWORK_PDF_PATH):
-            net_mtime = os.path.getmtime(NETWORK_PDF_PATH)
-            img_mtime = os.path.getmtime(LOCAL_IMAGE_PATH)
-            if net_mtime > img_mtime:
-                with st.spinner('🔄 تم اكتشاف تحديث جديد، جاري التحديث...'):
-                    convert_pdf_to_image()
-    elif not is_local_network and not os.path.exists(LOCAL_IMAGE_PATH):
-        with st.spinner('🔄 جاري تجهيز التقرير...'):
+        # 🔄 إجبار التطبيق على تحديث التقرير في كل مرة يتم فتح الصفحة
+    if is_local_network:
+        # في المحلي: نتأكد من أن ملف PDF أحدث من الصورة
+        if not os.path.exists(LOCAL_IMAGE_PATH) or (os.path.exists(NETWORK_PDF_PATH) and os.path.getmtime(NETWORK_PDF_PATH) > os.path.getmtime(LOCAL_IMAGE_PATH)):
+            with st.spinner('🔄 تم اكتشاف تحديث جديد، جاري التحديث...'):
+                convert_pdf_to_image()
+    else:
+        # في السحابة: نقوم بجلب أحدث نسخة دائماً
+        with st.spinner('🔄 جاري جلب أحدث تقرير من السحابة...'):
             convert_pdf_to_image()
 
     col1, col2 = st.columns([1, 1])
