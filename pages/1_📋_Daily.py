@@ -188,7 +188,8 @@ def convert_pdf_to_image():
             return False, "❌ لم يتم العثور على GITHUB_TOKEN في إعدادات Streamlit Cloud."
         try:
             headers = {"Authorization": f"token {GITHUB_TOKEN}"}
-            url = "https://api.github.com/repos/nasserab965-art/ajdabiya-control-system/contents/Daily_rep.pdf"
+            # إضافة ?t=... لكسر الكاش
+            url = f"https://api.github.com/repos/nasserab965-art/ajdabiya-control-system/contents/Daily_rep.pdf?t={int(time.time())}"
             response = requests.get(url, headers=headers, timeout=10)
             if response.status_code == 200:
                 file_data = response.json()
@@ -199,6 +200,11 @@ def convert_pdf_to_image():
                     page = doc[0]
                     mat = fitz.Matrix(3, 3)
                     pix = page.get_pixmap(matrix=mat, alpha=False)
+                    
+                    # ✅ التعديل: حذف الصورة القديمة أولاً لتجنب الكاش
+                    if os.path.exists(LOCAL_IMAGE_PATH):
+                        os.remove(LOCAL_IMAGE_PATH)
+                        
                     pix.save(LOCAL_IMAGE_PATH)
                     doc.close()
                     optimize_image(LOCAL_IMAGE_PATH, max_width=2500)
@@ -217,6 +223,11 @@ def convert_pdf_to_image():
             page = doc[0]
             mat = fitz.Matrix(3, 3)
             pix = page.get_pixmap(matrix=mat, alpha=False)
+            
+            # ✅ التعديل: حذف الصورة القديمة أولاً لتجنب الكاش
+            if os.path.exists(LOCAL_IMAGE_PATH):
+                os.remove(LOCAL_IMAGE_PATH)
+                
             pix.save(LOCAL_IMAGE_PATH)
             doc.close()
             optimize_image(LOCAL_IMAGE_PATH, max_width=2500)
@@ -627,7 +638,8 @@ with tab1:
                 )
         except Exception as e:
             st.error(f"❌ حدث خطأ أثناء قراءة الصورة: {e}. جاري محاولة إعادة توليدها...")
-            os.remove(LOCAL_IMAGE_PATH)
+            if os.path.exists(LOCAL_IMAGE_PATH):
+                os.remove(LOCAL_IMAGE_PATH)
             convert_pdf_to_image()
             st.rerun()
     else:
