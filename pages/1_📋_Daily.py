@@ -88,7 +88,7 @@ st.markdown("""
 is_local_network = platform.system() == "Windows"
 
 NETWORK_PDF_PATH = r'\\CTRL-ROOM\ctsh\Daily_rep.pdf'
-LOCAL_IMAGE_PATH = 'Daily_rep.png'
+LOCAL_IMAGE_PATH = 'Daily_rep.png' # للاستخدام المحلي فقط
 LOCAL_CAMERA_PATH = 'live_camera.jpg'
 MAINJOB_PATH = 'mainjob.xlsx'
 
@@ -185,10 +185,9 @@ def convert_pdf_to_image():
     if not is_local_network:
         GITHUB_TOKEN = st.secrets.get("GITHUB_TOKEN", "")
         if not GITHUB_TOKEN:
-            return False, "❌ لم يتم العثور على GITHUB_TOKEN في إعدادات Streamlit Cloud."
+            return False, "❌ لم يتم العثور على GITHUB_TOKEN في إعدادات Streamlit Cloud.", None
         try:
             headers = {"Authorization": f"token {GITHUB_TOKEN}"}
-            # إضافة ?t=... لكسر الكاش
             url = f"https://api.github.com/repos/nasserab965-art/ajdabiya-control-system/contents/Daily_rep.pdf?t={int(time.time())}"
             response = requests.get(url, headers=headers, timeout=10)
             if response.status_code == 200:
@@ -201,55 +200,55 @@ def convert_pdf_to_image():
                     mat = fitz.Matrix(3, 3)
                     pix = page.get_pixmap(matrix=mat, alpha=False)
                     
-                    # ✅ التعديل: حذف الصورة القديمة أولاً لتجنب الكاش
-                    if os.path.exists(LOCAL_IMAGE_PATH):
-                        os.remove(LOCAL_IMAGE_PATH)
-                        
-                    pix.save(LOCAL_IMAGE_PATH)
+                    # ✅ الحل الجذري: اسم فريد لكل صورة لمنع الكاش
+                    unique_image_name = f"Daily_rep_{int(time.time())}.png"
+                    pix.save(unique_image_name)
                     doc.close()
-                    optimize_image(LOCAL_IMAGE_PATH, max_width=2500)
-                    add_timestamp_to_image(LOCAL_IMAGE_PATH)
-                    add_watermark_to_image(LOCAL_IMAGE_PATH, text="غرفة تحكم اجدابيا")
-                    return True, "✅ تم تحديث التقرير من GitHub بنجاح!"
-                return False, "⚠️ ملف الـ PDF موجود في GitHub لكنه فارغ."
-            return False, f"⚠️ فشل جلب الـ PDF من GitHub. كود الخطأ: {response.status_code}"
+                    
+                    optimize_image(unique_image_name, max_width=2500)
+                    add_timestamp_to_image(unique_image_name)
+                    add_watermark_to_image(unique_image_name, text="غرفة تحكم اجدابيا")
+                    
+                    return True, "✅ تم تحديث التقرير من GitHub بنجاح!", unique_image_name
+                return False, "⚠️ ملف الـ PDF موجود في GitHub لكنه فارغ.", None
+            return False, f"⚠️ فشل جلب الـ PDF من GitHub. كود الخطأ: {response.status_code}", None
         except Exception as e:
-            return False, f"❌ حدث خطأ أثناء جلب الـ PDF: {e}"
+            return False, f"❌ حدث خطأ أثناء جلب الـ PDF: {e}", None
     else:
         if not os.path.exists(NETWORK_PDF_PATH):
-            return False, f"❌ لا يمكن الوصول لملف الـ PDF في المسار:\n`{NETWORK_PDF_PATH}`"
+            return False, f"❌ لا يمكن الوصول لملف الـ PDF في المسار:\n`{NETWORK_PDF_PATH}`", None
         try:
             doc = fitz.open(NETWORK_PDF_PATH)
             page = doc[0]
             mat = fitz.Matrix(3, 3)
             pix = page.get_pixmap(matrix=mat, alpha=False)
             
-            # ✅ التعديل: حذف الصورة القديمة أولاً لتجنب الكاش
-            if os.path.exists(LOCAL_IMAGE_PATH):
-                os.remove(LOCAL_IMAGE_PATH)
-                
-            pix.save(LOCAL_IMAGE_PATH)
+            # في المحلي نستخدم اسماً ثابتاً أو فريداً (الأفضل فريد أيضاً)
+            unique_image_name = f"Daily_rep_{int(time.time())}.png"
+            pix.save(unique_image_name)
             doc.close()
-            optimize_image(LOCAL_IMAGE_PATH, max_width=2500)
-            add_timestamp_to_image(LOCAL_IMAGE_PATH)
-            add_watermark_to_image(LOCAL_IMAGE_PATH, text="غرفة تحكم اجدابيا")
-            return True, "✅ تم تحديث صورة التقرير من الشبكة بنجاح!"
+            
+            optimize_image(unique_image_name, max_width=2500)
+            add_timestamp_to_image(unique_image_name)
+            add_watermark_to_image(unique_image_name, text="غرفة تحكم اجدابيا")
+            
+            return True, "✅ تم تحديث صورة التقرير من الشبكة بنجاح!", unique_image_name
         except Exception as e:
-            return False, f"❌ خطأ أثناء التحويل: {e}"
+            return False, f"❌ خطأ أثناء التحويل: {e}", None
 
 # ═══════════════════════════════════════════════════════════
-# 🌟 تعريف الأعمدة بالاعتماد على الترتيب (index) وليس الاسم
+# 🌟 تعريف الأعمدة (البحث بالاسم أو بالرقم)
 # ═══════════════════════════════════════════════════════════
 DATE_COL_INDEX = 0
 DATE_COL = 'DATE_INTERNAL'
 
 VALUE_COLS = {
-    'COL_SS':  {'label': 'S/S TOT AJD',    'color': '#F9CA24', 'index': 14},
-    'COL_TB':  {'label': 'T/B TOT AJD',    'color': '#AFFF00', 'index': 16},
-    'COL_AB':  {'label': 'A/B TOT AJD',    'color': '#4A90D9', 'index': 20},
-    'COL_AS':  {'label': 'A/S TOT AJD',    'color': '#FF6B6B', 'index': 21},
-    'COL_LOS': {'label': 'AJD_LOSES',          'color': '#FFFB6B', 'index': 29},
-    'COL_RES': {'label': 'RES. LEVEL AJD', 'color': '#FFFFFF', 'index': 24},
+    'COL_SS':  {'label': 'S/S TOT AJD',    'color': '#F9CA24', 'index': 14, 'name': 'S/S TOT'},
+    'COL_TB':  {'label': 'T/B TOT AJD',    'color': '#AFFF00', 'index': 16, 'name': 'T/B TOT'},
+    'COL_AB':  {'label': 'A/B TOT AJD',    'color': '#4A90D9', 'index': 20, 'name': 'A/B TOT'},
+    'COL_AS':  {'label': 'A/S TOT AJD',    'color': '#FF6B6B', 'index': 21, 'name': 'A/S TOT'},
+    'COL_LOS': {'label': 'AJD_LOSES',      'color': '#FFFB6B', 'index': 29, 'name': 'AJD_LOSES'},
+    'COL_RES': {'label': 'RES. LEVEL AJD', 'color': '#FFFFFF', 'index': 24, 'name': 'RES. LEVEL'},
 }
 
 # ═══════════════════════════════════════════════════════════
@@ -273,28 +272,41 @@ def load_tank_data(path, sheet_names):
     info_lines = []
     loaded_sheets = []
 
-    needed_indices = [DATE_COL_INDEX] + [m['index'] for m in VALUE_COLS.values()]
-    max_needed = max(needed_indices)
-
     for sheet in sheet_names:
         try:
             raw = pd.read_excel(path, sheet_name=sheet, header=None)
 
-            if raw.empty or raw.shape[1] <= max_needed:
-                info_lines.append(f"⚠️ شيت '{sheet}': عدد الأعمدة غير كافٍ ({raw.shape[1]} < {max_needed + 1}) → تم التخطي")
+            if raw.empty:
+                info_lines.append(f"ℹ️ شيت '{sheet}': فارغ → تم التخطي")
                 continue
 
             data = pd.DataFrame()
             data[DATE_COL] = pd.to_datetime(raw.iloc[:, DATE_COL_INDEX], errors='coerce')
 
             for key, meta in VALUE_COLS.items():
-                data[key] = pd.to_numeric(raw.iloc[:, meta['index']], errors='coerce')
+                col_found = False
+                
+                # 1. البحث بالاسم في الصف الأول
+                if not raw.empty:
+                    header_row = raw.iloc[0].astype(str).str.upper().str.strip()
+                    matched_cols = [i for i, val in enumerate(header_row) if meta['name'].upper() in val]
+                    if matched_cols:
+                        data[key] = pd.to_numeric(raw.iloc[:, matched_cols[0]], errors='coerce')
+                        col_found = True
+
+                # 2. البحث بالرقم إذا لم يوجد بالاسم
+                if not col_found and raw.shape[1] > meta['index']:
+                    data[key] = pd.to_numeric(raw.iloc[:, meta['index']], errors='coerce')
+                    col_found = True
+                
+                if not col_found:
+                    data[key] = np.nan
 
             data = data.dropna(subset=[DATE_COL])
             data = data.dropna(how='all', subset=list(VALUE_COLS.keys()))
 
             if data.empty:
-                info_lines.append(f"ℹ️ شيت '{sheet}': فارغ → تم التخطي")
+                info_lines.append(f"ℹ️ شيت '{sheet}': لا توجد قراءات رقمية صالحة → تم التخطي")
                 continue
 
             data['_sheet'] = sheet
@@ -330,7 +342,7 @@ def load_tank_data(path, sheet_names):
 def plot_tank_data(df, chart_type='lines+markers', year_label=''):
     fig = go.Figure()
     for col, meta in VALUE_COLS.items():
-        if col in df.columns:
+        if col in df.columns and df[col].notna().any():
             if chart_type == 'bar':
                 fig.add_trace(go.Bar(
                     x=df[DATE_COL], y=df[col], name=meta['label'],
@@ -596,22 +608,28 @@ with tab1:
 
     st.markdown("### 📋 التقرير اليومي - Daily_rep")
 
-        # 🔄 إجبار التطبيق على تحديث التقرير في كل مرة يتم فتح الصفحة
+    # المتغير الذي سيحمل مسار الصورة الفريد
+    current_img_path = None
+
+    # 🔄 إجبار التطبيق على تحديث التقرير في كل مرة يتم فتح الصفحة
     if is_local_network:
-        # في المحلي: نتأكد من أن ملف PDF أحدث من الصورة
         if not os.path.exists(LOCAL_IMAGE_PATH) or (os.path.exists(NETWORK_PDF_PATH) and os.path.getmtime(NETWORK_PDF_PATH) > os.path.getmtime(LOCAL_IMAGE_PATH)):
             with st.spinner('🔄 تم اكتشاف تحديث جديد، جاري التحديث...'):
-                convert_pdf_to_image()
+                ok, msg, img_path = convert_pdf_to_image()
+                if ok: current_img_path = img_path
+        else:
+             current_img_path = LOCAL_IMAGE_PATH # في حال لم يتم التحديث نستخدم القديم
     else:
         # في السحابة: نقوم بجلب أحدث نسخة دائماً
         with st.spinner('🔄 جاري جلب أحدث تقرير من السحابة...'):
-            convert_pdf_to_image()
+            ok, msg, img_path = convert_pdf_to_image()
+            if ok: current_img_path = img_path
 
     col1, col2 = st.columns([1, 1])
     with col1:
         if st.button("🔄 إعادة توليد التقرير", width="stretch", type="primary"):
             with st.spinner('⏳ جاري التحويل...'):
-                ok, msg = convert_pdf_to_image()
+                ok, msg, img_path = convert_pdf_to_image()
                 if ok:
                     st.success(msg)
                     st.rerun()
@@ -619,18 +637,18 @@ with tab1:
                     st.error(msg)
 
     with col2:
-        if os.path.exists(LOCAL_IMAGE_PATH):
-            mtime = datetime.fromtimestamp(os.path.getmtime(LOCAL_IMAGE_PATH))
+        if current_img_path and os.path.exists(current_img_path):
+            mtime = datetime.fromtimestamp(os.path.getmtime(current_img_path))
             st.info(f"📅 آخر تحديث للصورة: {mtime.strftime('%Y-%m-%d %H:%M')}")
 
     st.markdown("---")
 
-    if os.path.exists(LOCAL_IMAGE_PATH):
+    if current_img_path and os.path.exists(current_img_path):
         try:
             img_width = st.slider("🔍 حجم العرض:", 600, 2500, 2200, 100, key="img_w")
-            st.image(LOCAL_IMAGE_PATH, width=img_width)
+            st.image(current_img_path, width=img_width)
 
-            with open(LOCAL_IMAGE_PATH, "rb") as f:
+            with open(current_img_path, "rb") as f:
                 st.download_button(
                     "🖼️ تحميل الصورة PNG", data=f.read(),
                     file_name=f'Daily_rep_{datetime.now().strftime("%Y%m%d_%H%M%S")}.png',
@@ -638,8 +656,8 @@ with tab1:
                 )
         except Exception as e:
             st.error(f"❌ حدث خطأ أثناء قراءة الصورة: {e}. جاري محاولة إعادة توليدها...")
-            if os.path.exists(LOCAL_IMAGE_PATH):
-                os.remove(LOCAL_IMAGE_PATH)
+            if os.path.exists(current_img_path):
+                os.remove(current_img_path)
             convert_pdf_to_image()
             st.rerun()
     else:
@@ -892,7 +910,6 @@ if can_view_camera:
             if not GITHUB_TOKEN:
                 st.error("❌ لم يتم العثور على GITHUB_TOKEN في إعدادات Streamlit Cloud.")
             else:
-                # نستخدم واجهة API لجلب الملف كبيانات (Base64) بدلاً من الرابط
                 API_URL = "https://api.github.com/repos/nasserab965-art/ajdabiya-control-system/contents/live_camera.jpg"
                 headers = {
                     "Authorization": f"token {GITHUB_TOKEN}",
@@ -900,14 +917,12 @@ if can_view_camera:
                 }
                 
                 try:
-                    # إضافة رقم عشوائي لكسر أي كاش على مستوى الطلب
                     response = requests.get(f"{API_URL}?t={int(time.time())}", headers=headers, timeout=10)
                     
                     if response.status_code == 200:
                         file_data = response.json()
                         content_b64 = file_data.get("content")
                         if content_b64:
-                            # تحويل البيانات إلى صورة وعرضها فوراً
                             img_bytes = base64.b64decode(content_b64)
                             st.image(img_bytes, use_container_width=True)
                             st.success(f"🟢 متصل - آخر تحديث: {datetime.now().strftime('%H:%M:%S')}")
