@@ -17,7 +17,6 @@ USERS = {
     "2d1e844ff58e0ddaadd2e721d4cbfbaeea97f93401146acd936b1b95c7c06292": {"level": 5, "name": "5"},
 }
 
-# مسار صورة الخلفية
 BACKGROUND_IMAGE_PATH = "gmmra1.jpg"
 
 def hash_password(password):
@@ -88,11 +87,10 @@ if not st.session_state.logged_in:
     st.stop()
 
 # ═══════════════════════════════════════════════════════════
-# 🎨 CSS العام (تم التعديل لضمان بدء العناصر من الأعلى)
+# 🎨 CSS العام (إعدادات نظيفة تماماً)
 # ═══════════════════════════════════════════════════════════
 st.markdown("""
 <style>
-    /* إخفاء العناصر غير المرغوبة */
     section[data-testid="stSidebar"] { display: none !important; }
     header[data-testid="stHeader"] { display: none !important; }
     [data-testid="stToolbar"] { display: none !important; }
@@ -100,7 +98,6 @@ st.markdown("""
     [data-testid="manage-app-button"] { display: none !important; }
     footer { display: none !important; }
     
-    /* تصفير هوامش الصفحة الأساسية */
     html, body {
         height: 100vh !important;
         width: 100vw !important;
@@ -115,10 +112,10 @@ st.markdown("""
         padding: 0 !important;
     }
     
-    /* ✅ إجبار الحاوية الرئيسية على عدم ترك أي مسافة علوية */
+    /* إزالة المسافات العلوية تماماً */
     .block-container {
-        padding-top: 0rem !important; /* تم التعديل */
-        padding-bottom: 0rem !important;
+        padding-top: 10px !important;
+        padding-bottom: 0px !important;
         padding-left: 1rem !important;
         padding-right: 1rem !important;
         margin: 0 !important;
@@ -136,27 +133,18 @@ st.markdown("""
         gap: 0 !important;
     }
     
-    /* إزالة أي مسافة من أول عنصر في الصفحة */
-    div[data-testid="stVerticalBlock"] > div:first-child {
-        margin-top: 0px !important;
-        padding-top: 0px !important;
-    }
-    
-    /* صورة الخلفية الثابتة */
+    /* صورة الخلفية */
     .map-bg {
         position: fixed;
         top: 0;
         left: 0;
         width: 100vw;
         height: 100vh;
-        min-width: 100vw;
-        min-height: 100vh;
         object-fit: cover;
         object-position: center center;
         z-index: 0;
         margin: 0;
         padding: 0;
-        border: none;
         display: block;
     }
 </style>
@@ -174,75 +162,65 @@ if os.path.exists(BACKGROUND_IMAGE_PATH):
     )
 
 # ═══════════════════════════════════════════════════════════
-# 🎨 CSS للأزرار
+# 🎨 CSS للأزرار (معدل لمنع التداخل)
 # ═══════════════════════════════════════════════════════════
 st.html("""
 <style>
+    /* الحاوية الخاصة بكل زر */
+    div[data-testid="stButton"] {
+        margin-bottom: 15px !important; /* مسافة سفلية ثابتة تمنع التداخل */
+    }
+
+    /* تصميم الزر نفسه */
     div[data-testid="stButton"] > button {
-        min-height: 85px !important;
+        min-height: 70px !important;
+        height: auto !important;
         font-family: Arial, sans-serif !important;
         font-weight: 900 !important;
-        font-size: 22px !important;
-        border-radius: 14px !important;
-        border: 3px solid #FFFFFF !important;
+        font-size: 20px !important;
+        border-radius: 12px !important;
+        border: 2px solid #FFFFFF !important;
         color: #FFFFFF !important;
-        text-shadow: 2px 2px 8px rgba(0,0,0,0.85) !important;
-        letter-spacing: 0.4px !important;
-        transition: all 0.3s ease !important;
-        padding: 20px 22px !important;
+        text-shadow: 1px 1px 4px rgba(0,0,0,0.8) !important;
+        transition: all 0.2s ease !important;
+        padding: 15px 20px !important;
         width: 100% !important;
-        line-height: 1.3 !important;
-        box-shadow: 0 8px 25px rgba(0,0,0,0.6) !important;
-        margin-bottom: 22px !important;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.5) !important;
     }
     
     div[data-testid="stButton"] > button:hover {
-        transform: translateY(-4px) scale(1.03) !important;
-        box-shadow: 0 14px 35px rgba(0,0,0,0.9) !important;
+        transform: translateY(-2px) !important;
+        box-shadow: 0 8px 20px rgba(0,0,0,0.7) !important;
     }
     
-    div[data-testid="stButton"] > button *,
-    div[data-testid="stButton"] > button p,
-    div[data-testid="stButton"] > button span,
-    div[data-testid="stButton"] > button div {
+    /* تنسيق النص داخل الزر */
+    div[data-testid="stButton"] > button p {
         color: #000000 !important;
         font-family: Arial, sans-serif !important;
-        font-size: 22px !important;
+        font-size: 20px !important;
         font-weight: 900 !important;
-        text-shadow: 2px 2px 8px rgba(0,0,0,0.85) !important;
+        margin: 0 !important;
     }
     
+    /* ألوان الأزرار بناءً على الـ key */
     button[key="go_daily"] {
-        background: linear-gradient(135deg, #FF416C 0%, #FF4B2B 50%, #E74C3C 100%) !important;
-        box-shadow: 0 8px 25px rgba(231, 76, 60, 0.7) !important;
+        background: linear-gradient(135deg, #FF416C 0%, #FF4B2B 100%) !important;
     }
-    button[key="go_daily"]:hover { box-shadow: 0 14px 35px rgba(231, 76, 60, 1) !important; }
-    
     button[key="go_archive"] {
-        background: linear-gradient(135deg, #8E2DE2 0%, #A569BD 50%, #7D3C98 100%) !important;
-        box-shadow: 0 8px 25px rgba(125, 60, 152, 0.7) !important;
+        background: linear-gradient(135deg, #8E2DE2 0%, #A569BD 100%) !important;
     }
-    button[key="go_archive"]:hover { box-shadow: 0 14px 35px rgba(125, 60, 152, 1) !important; }
-    
     button[key="go_maps"] {
-        background: linear-gradient(135deg, #11998E 0%, #38EF7D 50%, #1E8449 100%) !important;
-        box-shadow: 0 8px 25px rgba(30, 132, 73, 0.7) !important;
+        background: linear-gradient(135deg, #11998E 0%, #38EF7D 100%) !important;
     }
-    button[key="go_maps"]:hover { box-shadow: 0 14px 35px rgba(30, 132, 73, 1) !important; }
-    
     button[key="go_album"] {
-        background: linear-gradient(135deg, #2980B9 0%, #6DD5FA 50%, #FFFFFF 100%) !important;
-        box-shadow: 0 8px 25px rgba(41, 128, 185, 0.7) !important;
+        background: linear-gradient(135deg, #2980B9 0%, #6DD5FA 100%) !important;
         color: #000 !important;
     }
-    button[key="go_album"]:hover { box-shadow: 0 14px 35px rgba(41, 128, 185, 1) !important; }
-    
     button[key="logout_main"] {
         background: linear-gradient(135deg, #C0392B 0%, #E74C3C 100%) !important;
-        min-height: 55px !important;
-        font-size: 18px !important;
+        min-height: 50px !important;
+        font-size: 16px !important;
     }
-    button[key="logout_main"] * { font-size: 18px !important; }
 </style>
 """)
 
@@ -250,12 +228,10 @@ st.html("""
 # 🎯 الأزرار الرئيسية
 # ═══════════════════════════════════════════════════════════
 
-# ✅ تم إزالة st.markdown("<br>" * 12) تماماً
-
 # عرض رسالة ترحيبية
-st.markdown(f"<h3 style='text-align: right; color: white; padding-right: 20px; margin-top: 10px;'>مرحباً، {st.session_state.user_name} 👋</h3>", unsafe_allow_html=True)
+st.markdown(f"<h3 style='text-align: right; color: white; padding-right: 20px; margin-top: 0; margin-bottom: 20px; text-shadow: 1px 1px 4px black;'>مرحباً، {st.session_state.user_name} 👋</h3>", unsafe_allow_html=True)
 
-col_left, col_spacer = st.columns([1, 3])
+col_left, col_spacer = st.columns([1, 2])
 
 with col_left:
     level = st.session_state.user_level
@@ -296,9 +272,10 @@ with col_left:
          if st.button("🗺️  الخطوط والمحطات وخرائط Google", key="go_maps", use_container_width=True):
             st.switch_page("pages/3_🗺️_Maps.py")
             
-    st.markdown("<br>", unsafe_allow_html=True)
+    # مسافة قبل زر الخروج
+    st.markdown("<div style='margin-top: 30px;'></div>", unsafe_allow_html=True)
     
-    # زر الخروج يظهر للجميع
+    # زر الخروج
     if st.button("🚪  تسجيل الخروج", key="logout_main", use_container_width=True):
         st.session_state.logged_in = False
         st.session_state.user_level = 0
