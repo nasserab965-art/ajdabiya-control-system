@@ -5,6 +5,7 @@ import streamlit as st
 import os
 import hashlib
 import base64
+import streamlit.components.v1 as components  # ⬅️ تم إضافة هذا الاستيراد
 
 # ═══════════════════════════════════════════════════════════
 # 🔐 إعدادات المستخدمين والصلاحيات (5 مستويات)
@@ -88,7 +89,20 @@ if not st.session_state.logged_in:
     st.stop()
 
 # ═══════════════════════════════════════════════════════════
-# 🎨 إعدادات الخلفية كصورة ثابتة (تمنع مشاكل الزوم)
+# 🛡️ حل مشكلة الوميض (إخفاء الصفحة أثناء التحميل)
+# ═══════════════════════════════════════════════════════════
+st.markdown("""
+<style>
+    /* إخفاء كل شيء حتى يتم تطبيق التنسيقات */
+    [data-testid="stAppViewContainer"], .main {
+        opacity: 0 !important;
+        transition: opacity 0.5s ease-in-out !important;
+    }
+</style>
+""", unsafe_allow_html=True)
+
+# ═══════════════════════════════════════════════════════════
+# 🎨 إعدادات الخلفية كصورة ثابتة
 # ═══════════════════════════════════════════════════════════
 bg_css_url = ""
 if os.path.exists(BACKGROUND_IMAGE_PATH):
@@ -113,7 +127,7 @@ st.markdown(f"""
         overflow: hidden !important; 
     }}
     
-    /* الخريطة كخلفية ثابتة (لا تتأثر بالزوم ولا تدفع الأزرار) */
+    /* الخريطة كخلفية ثابتة */
     .stApp {{
         background-image: url("{bg_css_url}") !important;
         background-size: cover !important;
@@ -177,7 +191,6 @@ st.markdown(f"""
 # 🎯 عرض الأزرار في شريط جانبي عائم
 # ═══════════════════════════════════════════════════════════
 
-# حاوية شفافة على اليسار للأزرار
 st.markdown("""
 <div style="
     position: absolute;
@@ -195,11 +208,9 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-# أزرار Streamlit (توضع فوق الحاوية بالـ CSS)
 menu_container = st.container()
 
 with menu_container:
-    # إزاحة الأزرار لتكون داخل الحاوية البيضاء
     st.markdown("""
     <style>
         /* إزاحة الحاوية التي تحمل الأزرار لتكون فوق الشريط الأبيض */
@@ -214,7 +225,6 @@ with menu_container:
     </style>
     """, unsafe_allow_html=True)
     
-    # عنوان ترحيبي صغير
     st.markdown(f"<h4 style='color: #1A5276; text-align: center;'>مرحباً، {st.session_state.user_name} 👋</h4>", unsafe_allow_html=True)
     
     level = st.session_state.user_level
@@ -262,3 +272,23 @@ with menu_container:
         st.session_state.user_name = ""
         st.query_params.clear()
         st.rerun()
+
+# ═══════════════════════════════════════════════════════════
+# 🛡️ إظهار الصفحة بعد اكتمال التحميل (حل الوميض)
+# ═══════════════════════════════════════════════════════════
+components.html(
+    """
+    <script>
+        // انتظر نصف ثانية حتى يتم تحميل كل شيء
+        setTimeout(function() {
+            // إظهار عناصر Streamlit الرئيسية
+            var containers = window.parent.document.querySelectorAll('[data-testid="stAppViewContainer"], .main');
+            containers.forEach(function(el) {
+                el.style.opacity = '1';
+            });
+        }, 500); // 500 مللي ثانية (نصف ثانية)
+    </script>
+    """,
+    height=0,
+    width=0
+)
