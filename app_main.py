@@ -5,7 +5,6 @@ import streamlit as st
 import os
 import hashlib
 import base64
-import streamlit.components.v1 as components  # ⬅️ تم إضافة هذا الاستيراد
 
 # ═══════════════════════════════════════════════════════════
 # 🔐 إعدادات المستخدمين والصلاحيات (5 مستويات)
@@ -18,7 +17,6 @@ USERS = {
     "2d1e844ff58e0ddaadd2e721d4cbfbaeea97f93401146acd936b1b95c7c06292": {"level": 5, "name": "5"},
 }
 
-# مسار صورة الخلفية
 BACKGROUND_IMAGE_PATH = "gmmra1.jpg"
 
 def hash_password(password):
@@ -87,19 +85,6 @@ if not st.session_state.logged_in:
             else:
                 st.error("❌ الرقم غير صحيح")
     st.stop()
-
-# ═══════════════════════════════════════════════════════════
-# 🛡️ حل مشكلة الوميض (إخفاء الصفحة أثناء التحميل)
-# ═══════════════════════════════════════════════════════════
-st.markdown("""
-<style>
-    /* إخفاء كل شيء حتى يتم تطبيق التنسيقات */
-    [data-testid="stAppViewContainer"], .main {
-        opacity: 0 !important;
-        transition: opacity 0.5s ease-in-out !important;
-    }
-</style>
-""", unsafe_allow_html=True)
 
 # ═══════════════════════════════════════════════════════════
 # 🎨 إعدادات الخلفية كصورة ثابتة
@@ -213,14 +198,13 @@ menu_container = st.container()
 with menu_container:
     st.markdown("""
     <style>
-        /* إزاحة الحاوية التي تحمل الأزرار لتكون فوق الشريط الأبيض */
         div[data-testid="stVerticalBlock"] > div:has(> div[data-testid="stButton"]) {
             position: relative;
             z-index: 110;
             padding-left: 20px;
             padding-right: 20px;
             width: 360px;
-            margin-top: -120px; /* سحب الأزرار للأعلى لتدخل في الشريط الأبيض */
+            margin-top: -120px;
         }
     </style>
     """, unsafe_allow_html=True)
@@ -272,23 +256,3 @@ with menu_container:
         st.session_state.user_name = ""
         st.query_params.clear()
         st.rerun()
-
-# ═══════════════════════════════════════════════════════════
-# 🛡️ إظهار الصفحة بعد اكتمال التحميل (حل الوميض)
-# ═══════════════════════════════════════════════════════════
-components.html(
-    """
-    <script>
-        // انتظر نصف ثانية حتى يتم تحميل كل شيء
-        setTimeout(function() {
-            // إظهار عناصر Streamlit الرئيسية
-            var containers = window.parent.document.querySelectorAll('[data-testid="stAppViewContainer"], .main');
-            containers.forEach(function(el) {
-                el.style.opacity = '1';
-            });
-        }, 500); // 500 مللي ثانية (نصف ثانية)
-    </script>
-    """,
-    height=0,
-    width=0
-)
