@@ -136,7 +136,7 @@ st.markdown(f"""
         gap: 0 !important;
     }}
 
-    /* 🎯 تصميم الشريط الجانبي المخصص للأزرار */
+    /* تصميم الشريط الجانبي المخصص للأزرار */
     .custom-sidebar {{
         position: absolute;
         top: 20px;
