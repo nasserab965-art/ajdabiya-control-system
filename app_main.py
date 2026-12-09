@@ -87,124 +87,73 @@ if not st.session_state.logged_in:
     st.stop()
 
 # ═══════════════════════════════════════════════════════════
-# 🎨 إعدادات الخلفية (كصورة خلفية ثابتة)
+# 🎨 إزالة الحواف والهوامش الافتراضية
 # ═══════════════════════════════════════════════════════════
-bg_css_url = ""
-if os.path.exists(BACKGROUND_IMAGE_PATH):
-    with open(BACKGROUND_IMAGE_PATH, "rb") as f:
-        img_data = base64.b64encode(f.read()).decode()
-    bg_css_url = f'data:image/jpeg;base64,{img_data}'
-
-st.markdown(f"""
+st.markdown("""
 <style>
-    /* إخفاء عناصر Streamlit الافتراضية */
-    header[data-testid="stHeader"] {{ display: none !important; }}
-    [data-testid="stToolbar"] {{ display: none !important; }}
-    footer {{ display: none !important; }}
+    header[data-testid="stHeader"] { display: none !important; }
+    [data-testid="stToolbar"] { display: none !important; }
+    footer { display: none !important; }
     
-    /* إعداد الصفحة الأساسية */
-    html, body, .stApp {{
-        margin: 0 !important;
-        padding: 0 !important;
-        height: 100vh !important;
-        width: 100vw !important;
-        overflow: hidden !important; 
-    }}
-    
-    /* وضع الخريطة كخلفية ثابتة */
-    .stApp {{
-        background-image: url("{bg_css_url}") !important;
-        background-size: cover !important;
-        background-position: center center !important;
-        background-repeat: no-repeat !important;
-        background-attachment: fixed !important;
-    }}
-
-    /* تصفير الهوامش للمحتوى */
-    .block-container {{
+    /* إزالة الهوامش من الحاوية الرئيسية */
+    .block-container {
         padding: 0 !important;
         margin: 0 !important;
         max-width: 100vw !important;
-    }}
+    }
     
-    [data-testid="stAppViewContainer"],
-    [data-testid="stVerticalBlock"],
-    [data-testid="stVerticalBlockBorderWrapper"],
-    section.main, .main {{
-        padding: 0 !important;
-        margin: 0 !important;
+    /* إزالة المسافات بين الأعمدة */
+    [data-testid="stHorizontalBlock"] {
         gap: 0 !important;
-    }}
-
-    /* تصميم الشريط الجانبي المخصص للأزرار */
-    .custom-sidebar {{
-        position: absolute;
-        top: 20px;
-        left: 20px;
-        width: 360px;
-        background: rgba(255, 255, 255, 0.95);
-        border-radius: 15px;
-        padding: 20px;
-        box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-        z-index: 100;
-        display: flex;
-        flex-direction: column;
-        gap: 15px;
-    }}
+    }
     
-    .custom-sidebar h3 {{
-        text-align: center;
-        color: #1A5276;
-        margin: 0 0 10px 0;
-        font-family: Arial, sans-serif;
-    }}
-
-    /* تصميم أزرار Streamlit لتبدو ككروت */
-    div[data-testid="stButton"] > button {{
+    /* تصميم الصورة لتكون خلفية للعمود الأيمن */
+    .stImage img {
+        object-fit: contain !important; 
+        width: 100% !important;
+        height: 100vh !important;
+    }
+    
+    /* تصميم الأزرار */
+    div[data-testid="stButton"] > button {
         background-color: #FFFFFF !important;
         border: 2px solid #ccc !important;
         border-radius: 10px !important;
-        padding: 15px 20px !important;
+        padding: 12px 15px !important;
         box-shadow: 0 4px 10px rgba(0,0,0,0.1) !important;
-        transition: all 0.2s ease !important;
         width: 100% !important;
         display: flex !important;
         justify-content: flex-start !important;
-    }}
+        margin-bottom: 10px !important;
+    }
     
-    div[data-testid="stButton"] > button:hover {{
+    div[data-testid="stButton"] > button:hover {
         background-color: #f0f4f8 !important;
         border-color: #2980B9 !important;
-        transform: translateX(5px) !important;
-    }}
+    }
 
-    div[data-testid="stButton"] > button p {{
+    div[data-testid="stButton"] > button p {
         color: #000000 !important;
         font-family: Arial, sans-serif !important;
-        font-size: 18px !important;
+        font-size: 16px !important;
         font-weight: bold !important;
         margin: 0 !important;
-    }}
-    
-    div[data-testid="stButton"] > button span {{
-        font-size: 22px !important;
-        margin-right: 10px !important;
-    }}
+    }
 </style>
 """, unsafe_allow_html=True)
 
 # ═══════════════════════════════════════════════════════════
-# 🎯 عرض الأزرار داخل الحاوية المخصصة
+# 🎯 تصميم الصفحة (عمود للأزرار + عمود للخريطة)
 # ═══════════════════════════════════════════════════════════
 
-# نبدأ حاوية HTML مخصصة (الشريط الجانبي)
-st.markdown('<div class="custom-sidebar">', unsafe_allow_html=True)
-st.markdown('<h3>القائمة الرئيسية</h3>', unsafe_allow_html=True)
+# نسبة الأعمدة: 1 للأزرار، 4 للخريطة
+col_menu, col_map = st.columns([1, 4])
 
-# نستخدم حاوية داخلية لـ Streamlit لكي تعمل الأزرار
-menu_container = st.container()
-
-with menu_container:
+with col_menu:
+    # تصميم القائمة
+    st.markdown("<h3 style='text-align: center; color: #1A5276;'>القائمة</h3>", unsafe_allow_html=True)
+    st.markdown("<hr style='margin: 10px 0;'>", unsafe_allow_html=True)
+    
     level = st.session_state.user_level
 
     if level == 1:
@@ -251,4 +200,10 @@ with menu_container:
         st.query_params.clear()
         st.rerun()
 
-st.markdown('</div>', unsafe_allow_html=True)
+with col_map:
+    # عرض الخريطة كصورة داخل العمود الأيمن (وليس كخلفية)
+    if os.path.exists(BACKGROUND_IMAGE_PATH):
+        # نستخدم st.image مع use_column_width لضمان عدم تشوه الصورة
+        st.image(BACKGROUND_IMAGE_PATH, use_column_width=True, output_format="auto")
+    else:
+        st.error("⚠️ لم يتم العثور على صورة الخريطة (gmmra1.jpg)")
