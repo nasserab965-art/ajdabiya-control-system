@@ -7,7 +7,7 @@ import hashlib
 import base64
 
 # ═══════════════════════════════════════════════════════════
-# 🔐 إعدادات المستخدمين والصلاحيات
+# 🔐 إعدادات المستخدمين والصلاحيات (5 مستويات)
 # ═══════════════════════════════════════════════════════════
 USERS = {
     "c6710778a5df9e92f1857abddff9d8a4c0c2b973c0d23e2988a042f940eadd7a": {"level": 1, "name": "1"}, 
@@ -17,6 +17,7 @@ USERS = {
     "2d1e844ff58e0ddaadd2e721d4cbfbaeea97f93401146acd936b1b95c7c06292": {"level": 5, "name": "5"},
 }
 
+# مسار صورة الخلفية
 BACKGROUND_IMAGE_PATH = "gmmra1.jpg"
 
 def hash_password(password):
@@ -87,123 +88,213 @@ if not st.session_state.logged_in:
     st.stop()
 
 # ═══════════════════════════════════════════════════════════
-# 🎨 إزالة الحواف والهوامش الافتراضية
+# 🎨 CSS العام
 # ═══════════════════════════════════════════════════════════
 st.markdown("""
 <style>
+    section[data-testid="stSidebar"] { display: none !important; }
     header[data-testid="stHeader"] { display: none !important; }
     [data-testid="stToolbar"] { display: none !important; }
+    [data-testid="collapsedControl"] { display: none !important; }
+    [data-testid="manage-app-button"] { display: none !important; }
     footer { display: none !important; }
     
-    /* إزالة الهوامش من الحاوية الرئيسية */
+    html, body {
+        overflow: hidden !important;
+        height: 100vh !important;
+        width: 100vw !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+    
+    .stApp {
+        background: #000 !important;
+        overflow: hidden !important;
+        height: 100vh !important;
+        width: 100vw !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+    
     .block-container {
         padding: 0 !important;
         margin: 0 !important;
         max-width: 100vw !important;
+        width: 100vw !important;
     }
     
-    /* إزالة المسافات بين الأعمدة */
-    [data-testid="stHorizontalBlock"] {
+    [data-testid="stAppViewContainer"],
+    [data-testid="stVerticalBlock"],
+    [data-testid="stVerticalBlockBorderWrapper"],
+    section.main,
+    .main {
+        padding: 0 !important;
+        margin: 0 !important;
         gap: 0 !important;
     }
     
-    /* تصميم الصورة لتكون خلفية للعمود الأيمن */
-    .stImage img {
-        object-fit: contain !important; 
-        width: 100% !important;
-        height: 100vh !important;
-    }
-    
-    /* تصميم الأزرار */
-    div[data-testid="stButton"] > button {
-        background-color: #FFFFFF !important;
-        border: 2px solid #ccc !important;
-        border-radius: 10px !important;
-        padding: 12px 15px !important;
-        box-shadow: 0 4px 10px rgba(0,0,0,0.1) !important;
-        width: 100% !important;
-        display: flex !important;
-        justify-content: flex-start !important;
-        margin-bottom: 10px !important;
-    }
-    
-    div[data-testid="stButton"] > button:hover {
-        background-color: #f0f4f8 !important;
-        border-color: #2980B9 !important;
-    }
-
-    div[data-testid="stButton"] > button p {
-        color: #000000 !important;
-        font-family: Arial, sans-serif !important;
-        font-size: 16px !important;
-        font-weight: bold !important;
-        margin: 0 !important;
+    .map-bg {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        min-width: 100vw;
+        min-height: 100vh;
+        object-fit: cover;
+        object-position: center center;
+        z-index: 0;
+        margin: 0;
+        padding: 0;
+        border: none;
+        display: block;
     }
 </style>
 """, unsafe_allow_html=True)
 
 # ═══════════════════════════════════════════════════════════
-# 🎯 تصميم الصفحة (عمود للأزرار + عمود للخريطة)
+# 🗺️ الخريطة كخلفية
 # ═══════════════════════════════════════════════════════════
+if os.path.exists(BACKGROUND_IMAGE_PATH):
+    with open(BACKGROUND_IMAGE_PATH, "rb") as f:
+        img_data = base64.b64encode(f.read()).decode()
+    st.markdown(
+        f'<img src="data:image/jpeg;base64,{img_data}" class="map-bg"/>',
+        unsafe_allow_html=True
+    )
 
-# نسبة الأعمدة: 1 للأزرار، 4 للخريطة
-col_menu, col_map = st.columns([1, 4])
-
-with col_menu:
-    # تصميم القائمة
-    st.markdown("<h3 style='text-align: center; color: #1A5276;'>القائمة</h3>", unsafe_allow_html=True)
-    st.markdown("<hr style='margin: 10px 0;'>", unsafe_allow_html=True)
+# ═══════════════════════════════════════════════════════════
+# 🎨 CSS للأزرار
+# ═══════════════════════════════════════════════════════════
+st.html("""
+<style>
+    div[data-testid="stButton"] > button {
+        min-height: 85px !important;
+        font-family: Arial, sans-serif !important;
+        font-weight: 900 !important;
+        font-size: 22px !important;
+        border-radius: 14px !important;
+        border: 3px solid #FFFFFF !important;
+        color: #FFFFFF !important;
+        text-shadow: 2px 2px 8px rgba(0,0,0,0.85) !important;
+        letter-spacing: 0.4px !important;
+        transition: all 0.3s ease !important;
+        padding: 20px 22px !important;
+        width: 100% !important;
+        line-height: 1.3 !important;
+        box-shadow: 0 8px 25px rgba(0,0,0,0.6) !important;
+        margin-bottom: 22px !important;
+    }
     
+    div[data-testid="stButton"] > button:hover {
+        transform: translateY(-4px) scale(1.03) !important;
+        box-shadow: 0 14px 35px rgba(0,0,0,0.9) !important;
+    }
+    
+    div[data-testid="stButton"] > button *,
+    div[data-testid="stButton"] > button p,
+    div[data-testid="stButton"] > button span,
+    div[data-testid="stButton"] > button div {
+        color: #000000 !important;
+        font-family: Arial, sans-serif !important;
+        font-size: 22px !important;
+        font-weight: 900 !important;
+        text-shadow: 2px 2px 8px rgba(0,0,0,0.85) !important;
+    }
+    
+    button[key="go_daily"] {
+        background: linear-gradient(135deg, #FF416C 0%, #FF4B2B 50%, #E74C3C 100%) !important;
+        box-shadow: 0 8px 25px rgba(231, 76, 60, 0.7) !important;
+    }
+    button[key="go_daily"]:hover { box-shadow: 0 14px 35px rgba(231, 76, 60, 1) !important; }
+    
+    button[key="go_archive"] {
+        background: linear-gradient(135deg, #8E2DE2 0%, #A569BD 50%, #7D3C98 100%) !important;
+        box-shadow: 0 8px 25px rgba(125, 60, 152, 0.7) !important;
+    }
+    button[key="go_archive"]:hover { box-shadow: 0 14px 35px rgba(125, 60, 152, 1) !important; }
+    
+    button[key="go_maps"] {
+        background: linear-gradient(135deg, #11998E 0%, #38EF7D 50%, #1E8449 100%) !important;
+        box-shadow: 0 8px 25px rgba(30, 132, 73, 0.7) !important;
+    }
+    button[key="go_maps"]:hover { box-shadow: 0 14px 35px rgba(30, 132, 73, 1) !important; }
+    
+    button[key="go_album"] {
+        background: linear-gradient(135deg, #2980B9 0%, #6DD5FA 50%, #FFFFFF 100%) !important;
+        box-shadow: 0 8px 25px rgba(41, 128, 185, 0.7) !important;
+        color: #000 !important;
+    }
+    button[key="go_album"]:hover { box-shadow: 0 14px 35px rgba(41, 128, 185, 1) !important; }
+    
+    button[key="logout_main"] {
+        background: linear-gradient(135deg, #C0392B 0%, #E74C3C 100%) !important;
+        min-height: 55px !important;
+        font-size: 18px !important;
+    }
+    button[key="logout_main"] * { font-size: 18px !important; }
+</style>
+""")
+
+# ═══════════════════════════════════════════════════════════
+# 🎯 الأزرار الرئيسية (مع الصلاحيات)
+# ═══════════════════════════════════════════════════════════
+st.markdown("<br>" * 12, unsafe_allow_html=True)
+
+# عرض رسالة ترحيبية
+st.markdown(f"<h3 style='text-align: right; color: white; padding-right: 20px;'>مرحباً، {st.session_state.user_name} 👋</h3>", unsafe_allow_html=True)
+
+col_left, col_spacer = st.columns([1, 3])
+
+with col_left:
     level = st.session_state.user_level
 
+    # المستوى 1 (المدير): يرى كل شيء
     if level == 1:
-        if st.button("📋 التقرير اليومي + الكاميرات", use_container_width=True):
+        if st.button("📋  التقرير اليومي + الكاميرات", key="go_daily", use_container_width=True):
             st.switch_page("pages/1_📋_Daily.py")
-        if st.button("📈 أرشيف القراءات 2025 + 2026", use_container_width=True):
+        if st.button("📈  أرشيف القراءات 2025 + 2026", key="go_archive", use_container_width=True):
             st.switch_page("pages/2_📈_Archive.py")
-        if st.button("🗺️ الخطوط والمحطات وخرائط Google", use_container_width=True):
+        if st.button("🗺️  الخطوط والمحطات وخرائط Google", key="go_maps", use_container_width=True):
             st.switch_page("pages/3_🗺️_Maps.py")
-        if st.button("🖼️ معرض الصور (الألبوم)", use_container_width=True):
+        if st.button("🖼️  معرض الصور (الألبوم)", key="go_album", use_container_width=True):
             st.switch_page("pages/4_🖼️_Album.py")
             
+    # المستوى 2: يرى التقارير والأرشيف فقط
     elif level == 2:
-        if st.button("📋 التقرير اليومي + الكاميرات", use_container_width=True):
+        if st.button("📋  التقرير اليومي + الكاميرات", key="go_daily", use_container_width=True):
             st.switch_page("pages/1_📋_Daily.py")
-        if st.button("📈 أرشيف القراءات 2025 + 2026", use_container_width=True):
+        if st.button("📈  أرشيف القراءات 2025 + 2026", key="go_archive", use_container_width=True):
             st.switch_page("pages/2_📈_Archive.py")
 
+    # المستوى 3: يرى الخرائط والألبوم فقط
     elif level == 3:
-        if st.button("🗺️ الخطوط والمحطات وخرائط Google", use_container_width=True):
+        if st.button("🗺️  الخطوط والمحطات وخرائط Google", key="go_maps", use_container_width=True):
             st.switch_page("pages/3_🗺️_Maps.py")
-        if st.button("🖼️ معرض الصور (الألبوم)", use_container_width=True):
+        if st.button("🖼️  معرض الصور (الألبوم)", key="go_album", use_container_width=True):
             st.switch_page("pages/4_🖼️_Album.py")
 
+    # المستوى 4: يرى الأرشيف فقط
     elif level == 4:
-        if st.button("📋 التقرير اليومي + الكاميرات", use_container_width=True):
+        if st.button("📋  التقرير اليومي + الكاميرات", key="go_daily", use_container_width=True):
             st.switch_page("pages/1_📋_Daily.py")
-        if st.button("📈 أرشيف القراءات 2025 + 2026", use_container_width=True):
+        if st.button("📈  أرشيف القراءات 2025 + 2026", key="go_archive", use_container_width=True):
             st.switch_page("pages/2_📈_Archive.py")
-        if st.button("🗺️ الخطوط والمحطات وخرائط Google", use_container_width=True):
+        if st.button("🗺️  الخطوط والمحطات وخرائط Google", key="go_maps", use_container_width=True):
             st.switch_page("pages/3_🗺️_Maps.py")
-        if st.button("🖼️ معرض الصور (الألبوم)", use_container_width=True):
+        if st.button("🖼️  معرض الصور (الألبوم)", key="go_album", use_container_width=True):
             st.switch_page("pages/4_🖼️_Album.py")
+    
 
+        # المستوى 5 (زائر): يرى الرسومات (الخرائط) فقط
     elif level == 5:
-         if st.button("🗺️ الخطوط والمحطات وخرائط Google", use_container_width=True):
+         if st.button("🗺️  الخطوط والمحطات وخرائط Google", key="go_maps", use_container_width=True):
             st.switch_page("pages/3_🗺️_Maps.py")
-            
-    st.markdown("<hr style='margin: 10px 0;'>", unsafe_allow_html=True)
-    if st.button("🚪 تسجيل الخروج", use_container_width=True):
+    # زر الخروج يظهر للجميع
+    if st.button("🚪  تسجيل الخروج", key="logout_main", use_container_width=True):
         st.session_state.logged_in = False
         st.session_state.user_level = 0
         st.session_state.user_name = ""
         st.query_params.clear()
         st.rerun()
 
-with col_map:
-    # عرض الخريطة كصورة داخل العمود الأيمن (وليس كخلفية)
-    if os.path.exists(BACKGROUND_IMAGE_PATH):
-        # نستخدم st.image مع use_column_width لضمان عدم تشوه الصورة
-        st.image(BACKGROUND_IMAGE_PATH, use_column_width=True, output_format="auto")
-    else:
-        st.error("⚠️ لم يتم العثور على صورة الخريطة (gmmra1.jpg)")
