@@ -87,87 +87,74 @@ if not st.session_state.logged_in:
     st.stop()
 
 # ═══════════════════════════════════════════════════════════
-# 🎨 CSS الجذري (لإلغاء كل المسافات المخفية)
+# 🎨 CSS الجذري (الخريطة كخلفية حقيقية)
 # ═══════════════════════════════════════════════════════════
-st.markdown("""
+# نجهز رابط الصورة أولاً
+bg_css_url = ""
+if os.path.exists(BACKGROUND_IMAGE_PATH):
+    with open(BACKGROUND_IMAGE_PATH, "rb") as f:
+        img_data = base64.b64encode(f.read()).decode()
+    bg_css_url = f'data:image/jpeg;base64,{img_data}'
+
+st.markdown(f"""
 <style>
-    section[data-testid="stSidebar"] { display: none !important; }
-    header[data-testid="stHeader"] { display: none !important; }
-    [data-testid="stToolbar"] { display: none !important; }
-    [data-testid="collapsedControl"] { display: none !important; }
-    footer { display: none !important; }
+    section[data-testid="stSidebar"] {{ display: none !important; }}
+    header[data-testid="stHeader"] {{ display: none !important; }}
+    [data-testid="stToolbar"] {{ display: none !important; }}
+    [data-testid="collapsedControl"] {{ display: none !important; }}
+    footer {{ display: none !important; }}
     
-    /* إزالة الهوامش من الصفحة */
-    html, body {
+    html, body {{
         margin: 0 !important;
         padding: 0 !important;
         height: 100vh !important;
         width: 100vw !important;
         overflow: hidden !important; 
-    }
+    }}
     
-    .stApp {
-        background: #000 !important;
+    /* إعداد الخريطة كخلفية ثابتة للصفحة */
+    .stApp {{
+        background-image: url("{bg_css_url}") !important;
+        background-size: cover !important;
+        background-position: center center !important;
+        background-repeat: no-repeat !important;
+        background-attachment: fixed !important;
         margin: 0 !important;
         padding: 0 !important;
-    }
+    }}
 
-    /* 💥 ضرب المسافة العلوية المخفية لـ Streamlit (السبب الرئيسي للمشكلة) */
-    .block-container {
+    /* تصفير كل المسافات الداخلية لـ Streamlit */
+    .block-container {{
         padding-top: 0rem !important; 
         padding-bottom: 0rem !important;
         padding-left: 0rem !important;
         padding-right: 0rem !important;
         margin-top: 0rem !important;
         max-width: 100vw !important;
-    }
+    }}
     
-    /* تصفير كل الحاويات الداخلية */
     [data-testid="stAppViewContainer"],
     [data-testid="stVerticalBlock"],
     [data-testid="stVerticalBlockBorderWrapper"],
     [data-testid="stHorizontalBlock"],
-    section.main, .main {
+    section.main, .main {{
         padding: 0 !important;
         margin: 0 !important;
         gap: 0 !important;
-    }
+    }}
 
-    /* إزالة أي مسافة إضافية من العناصر */
-    div[data-testid="stElementContainer"] {
+    div[data-testid="stElementContainer"] {{
         margin: 0 !important;
         padding: 0 !important;
-    }
-    
-    /* صورة الخلفية */
-    .map-bg {
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100vw;
-        height: 100vh;
-        object-fit: cover;
-        object-position: center center;
-        z-index: 0;
-    }
+    }}
 </style>
 """, unsafe_allow_html=True)
 
-# عرض صورة الخلفية
-if os.path.exists(BACKGROUND_IMAGE_PATH):
-    with open(BACKGROUND_IMAGE_PATH, "rb") as f:
-        img_data = base64.b64encode(f.read()).decode()
-    st.markdown(
-        f'<img src="data:image/jpeg;base64,{img_data}" class="map-bg"/>',
-        unsafe_allow_html=True
-    )
-
 # ═══════════════════════════════════════════════════════════
-# 🎨 تصميم الأزرار (نفس الشكل الموجود في صورتك)
+# 🎨 تصميم الأزرار
 # ═══════════════════════════════════════════════════════════
 st.html("""
 <style>
-    /* حاوية الأزرار تبدأ من أعلى اليسار تماماً */
     .menu-container {
         display: flex;
         flex-direction: column;
@@ -177,7 +164,6 @@ st.html("""
         padding-left: 20px;
     }
 
-    /* شكل الكارت (الزر) */
     .menu-card {
         background-color: #FFFFFF;
         border-radius: 12px;
@@ -213,12 +199,10 @@ st.html("""
 # 🎯 عرض الأزرار
 # ═══════════════════════════════════════════════════════════
 
-# لا يوجد أي عنصر قبل الحاوية (لا عنوان ولا <br>) لضمان البدء من الأعلى
 st.markdown('<div class="menu-container">', unsafe_allow_html=True)
 
 level = st.session_state.user_level
 
-# دالة إنشاء الأزرار
 def render_card(icon, text, page_path):
     html = f"""
     <a href="{page_path}" target="_self" class="menu-card">
@@ -228,7 +212,6 @@ def render_card(icon, text, page_path):
     """
     st.markdown(html, unsafe_allow_html=True)
 
-# عرض الأزرار بناءً على المستوى
 if level == 1:
     render_card("📋", "التقرير اليومي + الكاميرات", "/1_📋_Daily")
     render_card("📈", "أرشيف القراءات 2025 + 2026", "/2_📈_Archive")
