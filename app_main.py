@@ -88,10 +88,11 @@ if not st.session_state.logged_in:
     st.stop()
 
 # ═══════════════════════════════════════════════════════════
-# 🎨 CSS العام (تم تعديله للسماح بالتمرير ومنع القص)
+# 🎨 CSS العام (تم التعديل لضمان بدء العناصر من الأعلى)
 # ═══════════════════════════════════════════════════════════
 st.markdown("""
 <style>
+    /* إخفاء العناصر غير المرغوبة */
     section[data-testid="stSidebar"] { display: none !important; }
     header[data-testid="stHeader"] { display: none !important; }
     [data-testid="stToolbar"] { display: none !important; }
@@ -99,7 +100,7 @@ st.markdown("""
     [data-testid="manage-app-button"] { display: none !important; }
     footer { display: none !important; }
     
-    /* ✅ إزالة overflow: hidden للسماح بالتمرير لأسفل */
+    /* تصفير هوامش الصفحة الأساسية */
     html, body {
         height: 100vh !important;
         width: 100vw !important;
@@ -114,8 +115,12 @@ st.markdown("""
         padding: 0 !important;
     }
     
+    /* ✅ إجبار الحاوية الرئيسية على عدم ترك أي مسافة علوية */
     .block-container {
-        padding: 0 !important;
+        padding-top: 0rem !important; /* تم التعديل */
+        padding-bottom: 0rem !important;
+        padding-left: 1rem !important;
+        padding-right: 1rem !important;
         margin: 0 !important;
         max-width: 100vw !important;
         width: 100vw !important;
@@ -129,6 +134,12 @@ st.markdown("""
         padding: 0 !important;
         margin: 0 !important;
         gap: 0 !important;
+    }
+    
+    /* إزالة أي مسافة من أول عنصر في الصفحة */
+    div[data-testid="stVerticalBlock"] > div:first-child {
+        margin-top: 0px !important;
+        padding-top: 0px !important;
     }
     
     /* صورة الخلفية الثابتة */
@@ -236,21 +247,19 @@ st.html("""
 """)
 
 # ═══════════════════════════════════════════════════════════
-# 🎯 الأزرار الرئيسية (مع الصلاحيات)
+# 🎯 الأزرار الرئيسية
 # ═══════════════════════════════════════════════════════════
 
-# ✅ تصغير المسافة العلوية من 12 إلى 2 لتوفير مساحة للأزرار بالأسفل
-st.markdown("<br>" * 2, unsafe_allow_html=True)
+# ✅ تم إزالة st.markdown("<br>" * 12) تماماً
 
 # عرض رسالة ترحيبية
-st.markdown(f"<h3 style='text-align: right; color: white; padding-right: 20px; margin-top: 0;'>مرحباً، {st.session_state.user_name} 👋</h3>", unsafe_allow_html=True)
+st.markdown(f"<h3 style='text-align: right; color: white; padding-right: 20px; margin-top: 10px;'>مرحباً، {st.session_state.user_name} 👋</h3>", unsafe_allow_html=True)
 
 col_left, col_spacer = st.columns([1, 3])
 
 with col_left:
     level = st.session_state.user_level
 
-    # المستوى 1 (المدير): يرى كل شيء
     if level == 1:
         if st.button("📋  التقرير اليومي + الكاميرات", key="go_daily", use_container_width=True):
             st.switch_page("pages/1_📋_Daily.py")
@@ -261,21 +270,18 @@ with col_left:
         if st.button("🖼️  معرض الصور (الألبوم)", key="go_album", use_container_width=True):
             st.switch_page("pages/4_🖼️_Album.py")
             
-    # المستوى 2: يرى التقارير والأرشيف فقط
     elif level == 2:
         if st.button("📋  التقرير اليومي + الكاميرات", key="go_daily", use_container_width=True):
             st.switch_page("pages/1_📋_Daily.py")
         if st.button("📈  أرشيف القراءات 2025 + 2026", key="go_archive", use_container_width=True):
             st.switch_page("pages/2_📈_Archive.py")
 
-    # المستوى 3: يرى الخرائط والألبوم فقط
     elif level == 3:
         if st.button("🗺️  الخطوط والمحطات وخرائط Google", key="go_maps", use_container_width=True):
             st.switch_page("pages/3_🗺️_Maps.py")
         if st.button("🖼️  معرض الصور (الألبوم)", key="go_album", use_container_width=True):
             st.switch_page("pages/4_🖼️_Album.py")
 
-    # المستوى 4: يرى الأرشيف فقط
     elif level == 4:
         if st.button("📋  التقرير اليومي + الكاميرات", key="go_daily", use_container_width=True):
             st.switch_page("pages/1_📋_Daily.py")
@@ -286,14 +292,11 @@ with col_left:
         if st.button("🖼️  معرض الصور (الألبوم)", key="go_album", use_container_width=True):
             st.switch_page("pages/4_🖼️_Album.py")
 
-    # المستوى 5 (زائر): يرى الرسومات (الخرائط) فقط
     elif level == 5:
          if st.button("🗺️  الخطوط والمحطات وخرائط Google", key="go_maps", use_container_width=True):
             st.switch_page("pages/3_🗺️_Maps.py")
             
-    # ✅ إضافة مسافة سفلية (Padding) لإجبار المتصفح على إظهار شريط التمرير 
-    # وبالتالي لن يتم قص زر الخروج أبداً
-    st.markdown("<br><br>", unsafe_allow_html=True)
+    st.markdown("<br>", unsafe_allow_html=True)
     
     # زر الخروج يظهر للجميع
     if st.button("🚪  تسجيل الخروج", key="logout_main", use_container_width=True):
@@ -302,5 +305,3 @@ with col_left:
         st.session_state.user_name = ""
         st.query_params.clear()
         st.rerun()
-
-st.markdown("<br><br><br>", unsafe_allow_html=True)
