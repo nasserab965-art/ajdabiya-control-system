@@ -87,7 +87,7 @@ if not st.session_state.logged_in:
     st.stop()
 
 # ═══════════════════════════════════════════════════════════
-# 🎨 CSS العام (إعدادات نظيفة تماماً)
+# 🎨 CSS الجذري (لإلغاء كل المسافات المخفية)
 # ═══════════════════════════════════════════════════════════
 st.markdown("""
 <style>
@@ -95,42 +95,48 @@ st.markdown("""
     header[data-testid="stHeader"] { display: none !important; }
     [data-testid="stToolbar"] { display: none !important; }
     [data-testid="collapsedControl"] { display: none !important; }
-    [data-testid="manage-app-button"] { display: none !important; }
     footer { display: none !important; }
     
+    /* إزالة الهوامش من الصفحة */
     html, body {
-        height: 100vh !important;
-        width: 100vw !important;
         margin: 0 !important;
         padding: 0 !important;
+        height: 100vh !important;
+        width: 100vw !important;
+        overflow: hidden !important; 
     }
     
     .stApp {
         background: #000 !important;
-        width: 100vw !important;
         margin: 0 !important;
         padding: 0 !important;
     }
-    
-    /* إزالة المسافات العلوية تماماً */
+
+    /* 💥 ضرب المسافة العلوية المخفية لـ Streamlit (السبب الرئيسي للمشكلة) */
     .block-container {
-        padding-top: 10px !important;
-        padding-bottom: 0px !important;
-        padding-left: 1rem !important;
-        padding-right: 1rem !important;
-        margin: 0 !important;
+        padding-top: 0rem !important; 
+        padding-bottom: 0rem !important;
+        padding-left: 0rem !important;
+        padding-right: 0rem !important;
+        margin-top: 0rem !important;
         max-width: 100vw !important;
-        width: 100vw !important;
     }
     
+    /* تصفير كل الحاويات الداخلية */
     [data-testid="stAppViewContainer"],
     [data-testid="stVerticalBlock"],
     [data-testid="stVerticalBlockBorderWrapper"],
-    section.main,
-    .main {
+    [data-testid="stHorizontalBlock"],
+    section.main, .main {
         padding: 0 !important;
         margin: 0 !important;
         gap: 0 !important;
+    }
+
+    /* إزالة أي مسافة إضافية من العناصر */
+    div[data-testid="stElementContainer"] {
+        margin: 0 !important;
+        padding: 0 !important;
     }
     
     /* صورة الخلفية */
@@ -143,16 +149,11 @@ st.markdown("""
         object-fit: cover;
         object-position: center center;
         z-index: 0;
-        margin: 0;
-        padding: 0;
-        display: block;
     }
 </style>
 """, unsafe_allow_html=True)
 
-# ═══════════════════════════════════════════════════════════
-# 🗺️ الخريطة كخلفية
-# ═══════════════════════════════════════════════════════════
+# عرض صورة الخلفية
 if os.path.exists(BACKGROUND_IMAGE_PATH):
     with open(BACKGROUND_IMAGE_PATH, "rb") as f:
         img_data = base64.b64encode(f.read()).decode()
@@ -162,123 +163,93 @@ if os.path.exists(BACKGROUND_IMAGE_PATH):
     )
 
 # ═══════════════════════════════════════════════════════════
-# 🎨 CSS للأزرار (معدل لمنع التداخل)
+# 🎨 تصميم الأزرار (نفس الشكل الموجود في صورتك)
 # ═══════════════════════════════════════════════════════════
 st.html("""
 <style>
-    /* الحاوية الخاصة بكل زر */
-    div[data-testid="stButton"] {
-        margin-bottom: 15px !important; /* مسافة سفلية ثابتة تمنع التداخل */
+    /* حاوية الأزرار تبدأ من أعلى اليسار تماماً */
+    .menu-container {
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+        width: 350px;
+        padding-top: 20px;
+        padding-left: 20px;
     }
 
-    /* تصميم الزر نفسه */
-    div[data-testid="stButton"] > button {
-        min-height: 70px !important;
-        height: auto !important;
-        font-family: Arial, sans-serif !important;
-        font-weight: 900 !important;
-        font-size: 20px !important;
-        border-radius: 12px !important;
-        border: 2px solid #FFFFFF !important;
-        color: #FFFFFF !important;
-        text-shadow: 1px 1px 4px rgba(0,0,0,0.8) !important;
-        transition: all 0.2s ease !important;
-        padding: 15px 20px !important;
-        width: 100% !important;
-        box-shadow: 0 4px 15px rgba(0,0,0,0.5) !important;
-    }
-    
-    div[data-testid="stButton"] > button:hover {
-        transform: translateY(-2px) !important;
-        box-shadow: 0 8px 20px rgba(0,0,0,0.7) !important;
-    }
-    
-    /* تنسيق النص داخل الزر */
-    div[data-testid="stButton"] > button p {
+    /* شكل الكارت (الزر) */
+    .menu-card {
+        background-color: #FFFFFF;
+        border-radius: 12px;
+        padding: 15px 20px;
+        display: flex;
+        align-items: center;
+        text-decoration: none !important;
         color: #000000 !important;
-        font-family: Arial, sans-serif !important;
-        font-size: 20px !important;
-        font-weight: 900 !important;
-        margin: 0 !important;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+        transition: all 0.2s ease-in-out;
+        cursor: pointer;
     }
-    
-    /* ألوان الأزرار بناءً على الـ key */
-    button[key="go_daily"] {
-        background: linear-gradient(135deg, #FF416C 0%, #FF4B2B 100%) !important;
+
+    .menu-card:hover {
+        transform: scale(1.02);
+        background-color: #f0f0f0;
     }
-    button[key="go_archive"] {
-        background: linear-gradient(135deg, #8E2DE2 0%, #A569BD 100%) !important;
+
+    .menu-card .icon {
+        font-size: 26px;
+        margin-left: 15px;
     }
-    button[key="go_maps"] {
-        background: linear-gradient(135deg, #11998E 0%, #38EF7D 100%) !important;
-    }
-    button[key="go_album"] {
-        background: linear-gradient(135deg, #2980B9 0%, #6DD5FA 100%) !important;
-        color: #000 !important;
-    }
-    button[key="logout_main"] {
-        background: linear-gradient(135deg, #C0392B 0%, #E74C3C 100%) !important;
-        min-height: 50px !important;
-        font-size: 16px !important;
+
+    .menu-card .text {
+        font-family: 'Arial', sans-serif;
+        font-size: 20px;
+        font-weight: 900;
     }
 </style>
-""")
+""", unsafe_allow_html=True)
 
 # ═══════════════════════════════════════════════════════════
-# 🎯 الأزرار الرئيسية
+# 🎯 عرض الأزرار
 # ═══════════════════════════════════════════════════════════
 
-# عرض رسالة ترحيبية
-st.markdown(f"<h3 style='text-align: right; color: white; padding-right: 20px; margin-top: 0; margin-bottom: 20px; text-shadow: 1px 1px 4px black;'>مرحباً، {st.session_state.user_name} 👋</h3>", unsafe_allow_html=True)
+# لا يوجد أي عنصر قبل الحاوية (لا عنوان ولا <br>) لضمان البدء من الأعلى
+st.markdown('<div class="menu-container">', unsafe_allow_html=True)
 
-col_left, col_spacer = st.columns([1, 2])
+level = st.session_state.user_level
 
-with col_left:
-    level = st.session_state.user_level
+# دالة إنشاء الأزرار
+def render_card(icon, text, page_path):
+    html = f"""
+    <a href="{page_path}" target="_self" class="menu-card">
+        <span class="icon">{icon}</span>
+        <span class="text">{text}</span>
+    </a>
+    """
+    st.markdown(html, unsafe_allow_html=True)
 
-    if level == 1:
-        if st.button("📋  التقرير اليومي + الكاميرات", key="go_daily", use_container_width=True):
-            st.switch_page("pages/1_📋_Daily.py")
-        if st.button("📈  أرشيف القراءات 2025 + 2026", key="go_archive", use_container_width=True):
-            st.switch_page("pages/2_📈_Archive.py")
-        if st.button("🗺️  الخطوط والمحطات وخرائط Google", key="go_maps", use_container_width=True):
-            st.switch_page("pages/3_🗺️_Maps.py")
-        if st.button("🖼️  معرض الصور (الألبوم)", key="go_album", use_container_width=True):
-            st.switch_page("pages/4_🖼️_Album.py")
-            
-    elif level == 2:
-        if st.button("📋  التقرير اليومي + الكاميرات", key="go_daily", use_container_width=True):
-            st.switch_page("pages/1_📋_Daily.py")
-        if st.button("📈  أرشيف القراءات 2025 + 2026", key="go_archive", use_container_width=True):
-            st.switch_page("pages/2_📈_Archive.py")
+# عرض الأزرار بناءً على المستوى
+if level == 1:
+    render_card("📋", "التقرير اليومي + الكاميرات", "/1_📋_Daily")
+    render_card("📈", "أرشيف القراءات 2025 + 2026", "/2_📈_Archive")
+    render_card("🗺️", "الخطوط والمحطات وخرائط Google", "/3_🗺️_Maps")
+    render_card("🖼️", "معرض الصور (الألبوم)", "/4_🖼️_Album")
 
-    elif level == 3:
-        if st.button("🗺️  الخطوط والمحطات وخرائط Google", key="go_maps", use_container_width=True):
-            st.switch_page("pages/3_🗺️_Maps.py")
-        if st.button("🖼️  معرض الصور (الألبوم)", key="go_album", use_container_width=True):
-            st.switch_page("pages/4_🖼️_Album.py")
+elif level == 2:
+    render_card("📋", "التقرير اليومي + الكاميرات", "/1_📋_Daily")
+    render_card("📈", "أرشيف القراءات 2025 + 2026", "/2_📈_Archive")
 
-    elif level == 4:
-        if st.button("📋  التقرير اليومي + الكاميرات", key="go_daily", use_container_width=True):
-            st.switch_page("pages/1_📋_Daily.py")
-        if st.button("📈  أرشيف القراءات 2025 + 2026", key="go_archive", use_container_width=True):
-            st.switch_page("pages/2_📈_Archive.py")
-        if st.button("🗺️  الخطوط والمحطات وخرائط Google", key="go_maps", use_container_width=True):
-            st.switch_page("pages/3_🗺️_Maps.py")
-        if st.button("🖼️  معرض الصور (الألبوم)", key="go_album", use_container_width=True):
-            st.switch_page("pages/4_🖼️_Album.py")
+elif level == 3:
+    render_card("🗺️", "الخطوط والمحطات وخرائط Google", "/3_🗺️_Maps")
+    render_card("🖼️", "معرض الصور (الألبوم)", "/4_🖼️_Album")
 
-    elif level == 5:
-         if st.button("🗺️  الخطوط والمحطات وخرائط Google", key="go_maps", use_container_width=True):
-            st.switch_page("pages/3_🗺️_Maps.py")
-            
-    # مسافة قبل زر الخروج
-    st.markdown("<div style='margin-top: 30px;'></div>", unsafe_allow_html=True)
-    
-    # زر الخروج
-    if st.button("🚪  تسجيل الخروج", key="logout_main", use_container_width=True):
-        st.session_state.logged_in = False
-        st.session_state.user_level = 0
-        st.session_state.user_name = ""
-        st.query_params.clear()
-        st.rerun()
+elif level == 4:
+    render_card("📋", "التقرير اليومي + الكاميرات", "/1_📋_Daily")
+    render_card("📈", "أرشيف القراءات 2025 + 2026", "/2_📈_Archive")
+    render_card("🗺️", "الخطوط والمحطات وخرائط Google", "/3_🗺️_Maps")
+    render_card("🖼️", "معرض الصور (الألبوم)", "/4_🖼️_Album")
+
+elif level == 5:
+    render_card("🗺️", "الخطوط والمحطات وخرائط Google", "/3_🗺️_Maps")
+
+st.markdown('</div>', unsafe_allow_html=True)
