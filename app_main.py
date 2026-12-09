@@ -88,7 +88,7 @@ if not st.session_state.logged_in:
     st.stop()
 
 # ═══════════════════════════════════════════════════════════
-# 🎨 CSS العام
+# 🎨 CSS العام (تم تعديله للسماح بالتمرير ومنع القص)
 # ═══════════════════════════════════════════════════════════
 st.markdown("""
 <style>
@@ -99,8 +99,8 @@ st.markdown("""
     [data-testid="manage-app-button"] { display: none !important; }
     footer { display: none !important; }
     
+    /* ✅ إزالة overflow: hidden للسماح بالتمرير لأسفل */
     html, body {
-        overflow: hidden !important;
         height: 100vh !important;
         width: 100vw !important;
         margin: 0 !important;
@@ -109,8 +109,6 @@ st.markdown("""
     
     .stApp {
         background: #000 !important;
-        overflow: hidden !important;
-        height: 100vh !important;
         width: 100vw !important;
         margin: 0 !important;
         padding: 0 !important;
@@ -133,6 +131,7 @@ st.markdown("""
         gap: 0 !important;
     }
     
+    /* صورة الخلفية الثابتة */
     .map-bg {
         position: fixed;
         top: 0;
@@ -239,10 +238,12 @@ st.html("""
 # ═══════════════════════════════════════════════════════════
 # 🎯 الأزرار الرئيسية (مع الصلاحيات)
 # ═══════════════════════════════════════════════════════════
-st.markdown("<br>" * 12, unsafe_allow_html=True)
+
+# ✅ تصغير المسافة العلوية من 12 إلى 2 لتوفير مساحة للأزرار بالأسفل
+st.markdown("<br>" * 2, unsafe_allow_html=True)
 
 # عرض رسالة ترحيبية
-st.markdown(f"<h3 style='text-align: right; color: white; padding-right: 20px;'>مرحباً، {st.session_state.user_name} 👋</h3>", unsafe_allow_html=True)
+st.markdown(f"<h3 style='text-align: right; color: white; padding-right: 20px; margin-top: 0;'>مرحباً، {st.session_state.user_name} 👋</h3>", unsafe_allow_html=True)
 
 col_left, col_spacer = st.columns([1, 3])
 
@@ -284,12 +285,16 @@ with col_left:
             st.switch_page("pages/3_🗺️_Maps.py")
         if st.button("🖼️  معرض الصور (الألبوم)", key="go_album", use_container_width=True):
             st.switch_page("pages/4_🖼️_Album.py")
-    
 
-        # المستوى 5 (زائر): يرى الرسومات (الخرائط) فقط
+    # المستوى 5 (زائر): يرى الرسومات (الخرائط) فقط
     elif level == 5:
          if st.button("🗺️  الخطوط والمحطات وخرائط Google", key="go_maps", use_container_width=True):
             st.switch_page("pages/3_🗺️_Maps.py")
+            
+    # ✅ إضافة مسافة سفلية (Padding) لإجبار المتصفح على إظهار شريط التمرير 
+    # وبالتالي لن يتم قص زر الخروج أبداً
+    st.markdown("<br><br>", unsafe_allow_html=True)
+    
     # زر الخروج يظهر للجميع
     if st.button("🚪  تسجيل الخروج", key="logout_main", use_container_width=True):
         st.session_state.logged_in = False
@@ -297,3 +302,5 @@ with col_left:
         st.session_state.user_name = ""
         st.query_params.clear()
         st.rerun()
+
+st.markdown("<br><br><br>", unsafe_allow_html=True)
