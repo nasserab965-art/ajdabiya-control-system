@@ -38,7 +38,6 @@ if 'logged_in' not in st.session_state:
     st.session_state.user_name = ""
 
 if not st.session_state.logged_in:
-    # كود تسجيل الدخول (كما هو)
     st.markdown("""
     <style>
         section[data-testid="stSidebar"] { display: none !important; }
@@ -88,7 +87,7 @@ if not st.session_state.logged_in:
     st.stop()
 
 # ═══════════════════════════════════════════════════════════
-# 🎨 تجهيز الخريطة
+# 🎨 إعدادات الصفحة والخلفية
 # ═══════════════════════════════════════════════════════════
 bg_css_url = ""
 if os.path.exists(BACKGROUND_IMAGE_PATH):
@@ -98,49 +97,46 @@ if os.path.exists(BACKGROUND_IMAGE_PATH):
 
 st.markdown(f"""
 <style>
-    /* إخفاء عناصر Streamlit الافتراضية */
+    /* إخفاء الشريط الجانبي الافتراضي والهيدر */
     section[data-testid="stSidebar"] {{ display: none !important; }}
     header[data-testid="stHeader"] {{ display: none !important; }}
     [data-testid="stToolbar"] {{ display: none !important; }}
     footer {{ display: none !important; }}
     
+    /* تصفير الهوامش لضمان بدء الأزرار من الأعلى */
     html, body, .stApp {{
         margin: 0 !important;
         padding: 0 !important;
         height: 100vh !important;
         width: 100vw !important;
         overflow: hidden !important; 
-        background-color: #000 !important;
+        background-color: #0e1117 !important;
     }}
     
     /* 
-       🗺️ الخلفية: نستخدم contain لضمان عدم تضخم الصورة 
-       وتظهر كاملة على الشاشة (أو يمكنك تجربة cover)
+       إعداد الخريطة كخلفية 
+       استخدمنا contain لضمان عدم تضخم الصورة وإظهارها كاملة
     */
     .stApp {{
         background-image: url("{bg_css_url}") !important;
-        background-size: contain !important; /* تضمن ظهور الخريطة كاملة دون تضخم */
+        background-size: cover !important; /* أو contain إذا أردت رؤية الصورة كاملة */
         background-position: center center !important;
         background-repeat: no-repeat !important;
         background-attachment: fixed !important;
     }}
 
-    /* تصفير الحاويات لضمان عدم وجود مسافات */
     .block-container {{
-        padding-top: 0rem !important; 
+        padding-top: 1rem !important; 
         padding-bottom: 0rem !important;
-        padding-left: 0rem !important;
-        padding-right: 0rem !important;
-        margin-top: 0rem !important;
+        padding-left: 1rem !important;
+        padding-right: 1rem !important;
+        margin: 0 !important;
         max-width: 100vw !important;
-        position: relative;
-        z-index: 2;
     }}
     
     [data-testid="stAppViewContainer"],
     [data-testid="stVerticalBlock"],
     [data-testid="stVerticalBlockBorderWrapper"],
-    [data-testid="stHorizontalBlock"],
     section.main, .main {{
         padding: 0 !important;
         margin: 0 !important;
@@ -150,89 +146,104 @@ st.markdown(f"""
 """, unsafe_allow_html=True)
 
 # ═══════════════════════════════════════════════════════════
-# 🎯 الأزرار (توضع في شريط جانبي مخصص على اليسار)
+# 🎨 تنسيق أزرار Streamlit (لتبدو ككروت بيضاء)
 # ═══════════════════════════════════════════════════════════
-
-# حاوية الأزرار: تأخذ 400 بكسل من اليسار، وتترك باقي الشاشة للخريطة
-st.markdown("""
+st.html("""
 <style>
-    .sidebar-buttons {
-        position: absolute;
-        top: 20px;
-        left: 20px;
-        width: 360px;
-        background: rgba(255, 255, 255, 0.95); /* خلفية شفافة للأزرار لتمييزها عن الخريطة */
-        padding: 20px;
-        border-radius: 15px;
-        box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-        z-index: 10;
+    /* تصميم الزر ليكون كارت أبيض */
+    div[data-testid="stButton"] > button {
+        background-color: #FFFFFF !important;
+        border: 2px solid #FFFFFF !important;
+        border-radius: 12px !important;
+        padding: 15px 20px !important;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.4) !important;
+        transition: all 0.2s ease !important;
+        width: 100% !important;
+        display: flex !important;
+        justify-content: flex-start !important; /* محاذاة النص لليسار */
+        align-items: center !important;
+    }
+    
+    div[data-testid="stButton"] > button:hover {
+        background-color: #f0f0f0 !important;
+        transform: translateY(-2px) !important;
+        box-shadow: 0 8px 20px rgba(0,0,0,0.6) !important;
     }
 
-    .menu-card {
-        background-color: #FFFFFF;
-        border: 2px solid #ddd;
-        border-radius: 12px;
-        padding: 12px 18px;
-        margin-bottom: 12px;
-        display: flex;
-        align-items: center;
-        text-decoration: none !important;
+    /* لون النص وحجمه */
+    div[data-testid="stButton"] > button p {
         color: #000000 !important;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-        transition: all 0.2s;
+        font-family: Arial, sans-serif !important;
+        font-size: 20px !important;
+        font-weight: 900 !important;
+        margin: 0 !important;
     }
-
-    .menu-card:hover {
-        background-color: #f0f4f8;
-        border-color: #2980B9;
-        transform: translateX(5px);
-    }
-
-    .menu-card .icon {
-        font-size: 24px;
-        margin-left: 12px;
-    }
-
-    .menu-card .text {
-        font-family: Arial, sans-serif;
-        font-size: 18px;
-        font-weight: bold;
+    
+    /* لون أيقونة الإيموجي */
+    div[data-testid="stButton"] > button span {
+        font-size: 24px !important;
+        margin-right: 10px !important;
     }
 </style>
+""")
 
-<div class="sidebar-buttons">
-    <h4 style="text-align: center; margin-top: 0; color: #1A5276;">القائمة الرئيسية</h4>
-""", unsafe_allow_html=True)
+# ═══════════════════════════════════════════════════════════
+# 🎯 الأزرار (مضمنة في عمود لليسار)
+# ═══════════════════════════════════════════════════════════
 
-level = st.session_state.user_level
+# إنشاء عمودين: الأول للأزرار (بعرض 350 بكسل) والثاني للفراغ
+col1, col2 = st.columns([1, 2])
 
-def render_card(icon, text, page_path):
-    html = f"""
-    <a href="{page_path}" target="_self" class="menu-card">
-        <span class="icon">{icon}</span>
-        <span class="text">{text}</span>
-    </a>
-    """
-    st.markdown(html, unsafe_allow_html=True)
+with col1:
+    # عنوان ترحيبي صغير
+    st.markdown(f"<h3 style='color: white; margin-bottom: 20px; text-shadow: 1px 1px 4px black;'>مرحباً، {st.session_state.user_name} 👋</h3>", unsafe_allow_html=True)
+    
+    level = st.session_state.user_level
 
-# عرض الأزرار
-if level == 1:
-    render_card("📋", "التقرير اليومي + الكاميرات", "/1_📋_Daily")
-    render_card("📈", "أرشيف القراءات 2025 + 2026", "/2_📈_Archive")
-    render_card("🗺️", "الخطوط والمحطات وخرائط Google", "/3_🗺️_Maps")
-    render_card("🖼️", "معرض الصور (الألبوم)", "/4_🖼️_Album")
-elif level == 2:
-    render_card("📋", "التقرير اليومي + الكاميرات", "/1_📋_Daily")
-    render_card("📈", "أرشيف القراءات 2025 + 2026", "/2_📈_Archive")
-elif level == 3:
-    render_card("🗺️", "الخطوط والمحطات وخرائط Google", "/3_🗺️_Maps")
-    render_card("🖼️", "معرض الصور (الألبوم)", "/4_🖼️_Album")
-elif level == 4:
-    render_card("📋", "التقرير اليومي + الكاميرات", "/1_📋_Daily")
-    render_card("📈", "أرشيف القراءات 2025 + 2026", "/2_📈_Archive")
-    render_card("🗺️", "الخطوط والمحطات وخرائط Google", "/3_🗺️_Maps")
-    render_card("🖼️", "معرض الصور (الألبوم)", "/4_🖼️_Album")
-elif level == 5:
-    render_card("🗺️", "الخطوط والمحطات وخرائط Google", "/3_🗺️_Maps")
+    # عرض الأزرار بناءً على الصلاحية
+    if level == 1:
+        if st.button("📋  التقرير اليومي + الكاميرات", use_container_width=True):
+            st.switch_page("pages/1_📋_Daily.py")
+        if st.button("📈  أرشيف القراءات 2025 + 2026", use_container_width=True):
+            st.switch_page("pages/2_📈_Archive.py")
+        if st.button("🗺️  الخطوط والمحطات وخرائط Google", use_container_width=True):
+            st.switch_page("pages/3_🗺️_Maps.py")
+        if st.button("🖼️  معرض الصور (الألبوم)", use_container_width=True):
+            st.switch_page("pages/4_🖼️_Album.py")
+            
+    elif level == 2:
+        if st.button("📋  التقرير اليومي + الكاميرات", use_container_width=True):
+            st.switch_page("pages/1_📋_Daily.py")
+        if st.button("📈  أرشيف القراءات 2025 + 2026", use_container_width=True):
+            st.switch_page("pages/2_📈_Archive.py")
 
-st.markdown("</div>", unsafe_allow_html=True)
+    elif level == 3:
+        if st.button("🗺️  الخطوط والمحطات وخرائط Google", use_container_width=True):
+            st.switch_page("pages/3_🗺️_Maps.py")
+        if st.button("🖼️  معرض الصور (الألبوم)", use_container_width=True):
+            st.switch_page("pages/4_🖼️_Album.py")
+
+    elif level == 4:
+        if st.button("📋  التقرير اليومي + الكاميرات", use_container_width=True):
+            st.switch_page("pages/1_📋_Daily.py")
+        if st.button("📈  أرشيف القراءات 2025 + 2026", use_container_width=True):
+            st.switch_page("pages/2_📈_Archive.py")
+        if st.button("🗺️  الخطوط والمحطات وخرائط Google", use_container_width=True):
+            st.switch_page("pages/3_🗺️_Maps.py")
+        if st.button("🖼️  معرض الصور (الألبوم)", use_container_width=True):
+            st.switch_page("pages/4_🖼️_Album.py")
+
+    elif level == 5:
+         if st.button("🗺️  الخطوط والمحطات وخرائط Google", use_container_width=True):
+            st.switch_page("pages/3_🗺️_Maps.py")
+            
+    # زر الخروج
+    st.markdown("<div style='margin-top: 30px;'></div>", unsafe_allow_html=True)
+    if st.button("🚪  تسجيل الخروج", use_container_width=True):
+        st.session_state.logged_in = False
+        st.session_state.user_level = 0
+        st.session_state.user_name = ""
+        st.query_params.clear()
+        st.rerun()
+
+# العمود الثاني (col2) يترك فارغاً لتظهر الخريطة من خلفه
