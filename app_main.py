@@ -27,31 +27,15 @@ from streamlit_autorefresh import st_autorefresh
 from shared import check_login, apply_common_css, back_to_home_button, load_table
 
 # ═══════════════════════════════════════════════════════════
-# 🛡️ حماية الصفحة والتحقق من الصلاحيات (النسخة النهائية)
+# 🛡️ إعدادات الصفحة وإخفاء القائمة الجانبية
 # ═══════════════════════════════════════════════════════════
 st.set_page_config(page_title="التقرير اليومي", page_icon="📋", layout="wide", initial_sidebar_state="collapsed")
 
-# إخفاء القائمة الجانبية بالكامل (CSS)
+# إخفاء القائمة الجانبية بالكامل
 st.markdown("""
 <style>
     [data-testid="collapsedControl"] { display: none !important; }
     [data-testid="stSidebar"] { display: none !important; }
-</style>
-""", unsafe_allow_html=True)
-
-# التحقق من تسجيل الدخول
-if 'user_level' not in st.session_state:
-    st.warning("⏳ يرجى العودة للصفحة الرئيسية لتسجيل الدخول أولاً.")
-    st.stop()
-
-if st.session_state.user_level == 0:
-    st.error("⛔ غير مصرح لك بالدخول. يرجى تسجيل الدخول أولاً.")
-    st.stop()
-# ═══════════════════════════════════════════════════════════
-# 🛑 إخفاء الشريط وتقليل المسافات العلوية + تكبير الأيقونات
-# ═══════════════════════════════════════════════════════════
-st.markdown("""
-<style>
     header[data-testid="stHeader"] { display: none !important; }
     [data-testid="stToolbar"] { display: none !important; }
     [data-testid="stDecoration"] { display: none !important; }
@@ -59,14 +43,24 @@ st.markdown("""
     footer { visibility: hidden !important; }
     .block-container { padding-top: 1rem !important; padding-bottom: 0rem !important; }
     div[data-testid="stTabs"] { margin-top: -10px !important; }
-    .modebar-container { top: 15px !important; right: 15px !important; }
-    .modebar-btn { padding: 10px !important; margin: 4px 2px !important; }
-    .modebar-btn svg { width: 24px !important; height: 24px !important; transform: scale(1.3) !important; }
-    .modebar-group { padding: 5px !important; margin-bottom: 12px !important; }
-    .modebar { padding: 8px !important; border-radius: 8px !important; }
 </style>
 """, unsafe_allow_html=True)
 
+apply_common_css()
+
+# ═══════════════════════════════════════════════════════════
+# 🛡️ حماية الصفحة والتحقق من الصلاحيات (النسخة الذكية)
+# ═══════════════════════════════════════════════════════════
+# إذا لم يكن المستخدم مسجلاً، اعرض له رسالة وزراً للانتقال لصفحة الدخول
+if 'user_level' not in st.session_state or st.session_state.user_level == 0:
+    st.warning("⚠️ أنت غير مسجل دخول حالياً. يرجى تسجيل الدخول أولاً للوصول إلى التقرير اليومي.")
+    if st.button("🔐 الانتقال إلى صفحة تسجيل الدخول", type="primary", use_container_width=True):
+        st.switch_page("app_main.py")
+    st.stop()
+
+# ═══════════════════════════════════════════════════════════
+# ⚙️ الإعدادات العامة والمسارات
+# ═══════════════════════════════════════════════════════════
 is_local_network = platform.system() == "Windows"
 
 NETWORK_PDF_PATH = r'\\CTRL-ROOM\ctsh\Daily_rep.pdf'
@@ -452,131 +446,4 @@ with tab1:
             else:
                 default_start = max_date - pd.Timedelta(days=30)
                 if isinstance(default_start, pd.Timestamp):
-                    default_start = default_start.date()
-            default_start = max(min_date, default_start)
-            if default_start > max_date:
-                default_start = min_date
-
-            date_range = st.date_input("📅 الفترة:", value=(default_start, max_date), min_value=min_date, max_value=max_available_date, key="date_range_filter")
-
-        with ctrl_col3:
-            st.write("")
-            st.write("")
-            show_stats = st.checkbox("📊 إحصائيات", value=True, key="show_stats_cb")
-
-        if isinstance(date_range, tuple) and len(date_range) == 2:
-            start_date, end_date = date_range
-            mask = (df_tank[DATE_COL].dt.date >= start_date) & (df_tank[DATE_COL].dt.date <= end_date)
-            df_filtered = df_tank[mask].copy()
-        else:
-            df_filtered = df_tank.copy()
-            start_date = df_tank[DATE_COL].min().date()
-            end_date = df_tank[DATE_COL].max().date()
-
-        if df_filtered.empty:
-            st.warning("⚠️ لا توجد بيانات في الفترة المحددة")
-        else:
-            years = sorted(df_filtered[DATE_COL].dt.year.unique())
-            year_label = " / ".join(str(y) for y in years)
-
-            st.plotly_chart(plot_tank_data(df_filtered, chart_type, year_label), use_container_width=True, theme=None, config={'displayModeBar': True, 'scrollZoom': True, 'toImageButtonOptions': {'format': 'png', 'filename': f'tank_readings_{year_label.replace(" / ", "_")}_{datetime.now().strftime("%Y%m%d")}', 'height': 800, 'width': 1600, 'scale': 2}})
-
-            if show_stats:
-                st.markdown("### 📈 إحصائيات سريعة لكل خط")
-                render_tank_stats(df_filtered)
-
-            st.markdown("---")
-            with st.expander(f"📋 جدول قراءات الخطوط للفترة المختارة ({start_date} → {end_date}) — {len(df_filtered)} صف", expanded=False):
-                table_df = df_filtered.copy()
-                rename_map = {DATE_COL: 'اليوم'}
-                for key, meta in VALUE_COLS.items():
-                    if key in table_df.columns:
-                        rename_map[key] = meta['label']
-                table_df = table_df.rename(columns=rename_map)
-                if 'اليوم' in table_df.columns:
-                    table_df['اليوم'] = pd.to_datetime(table_df['اليوم']).dt.strftime('%Y-%m-%d')
-                ordered_cols = ['اليوم'] + [m['label'] for m in VALUE_COLS.values() if m['label'] in table_df.columns]
-                table_df = table_df[ordered_cols]
-                st.dataframe(table_df.style.format({col: '{:,.2f}' for col in ordered_cols if col != 'اليوم'}).set_properties(**{'text-align': 'center'}).set_table_styles([dict(selector='th', props=[('text-align', 'center')])]), use_container_width=True, hide_index=True, height=min(600, 40 + 35 * len(table_df)))
-                st.caption(f"📊 عدد الصفوف: {len(table_df)} — من {start_date} إلى {end_date}")
-
-                dl_col1, dl_col2 = st.columns(2)
-                with dl_col1:
-                    csv_bytes = table_df.to_csv(index=False).encode('utf-8-sig')
-                    st.download_button("⬇️ تحميل CSV", data=csv_bytes, file_name=f'tank_readings_{start_date}_{end_date}.csv', mime='text/csv', use_container_width=True, key="dl_csv_table")
-                with dl_col2:
-                    try:
-                        excel_buffer = BytesIO()
-                        with pd.ExcelWriter(excel_buffer, engine='openpyxl') as writer:
-                            table_df.to_excel(writer, index=False, sheet_name='قراءات الخطوط')
-                        st.download_button("⬇️ تحميل Excel", data=excel_buffer.getvalue(), file_name=f'tank_readings_{start_date}_{end_date}.xlsx', mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', use_container_width=True, key="dl_xlsx_table")
-                    except Exception as e:
-                        st.info(f"ℹ️ تحميل Excel غير متاح الآن ({e}). استخدم CSV.")
-
-        st.markdown("---")
-        st.markdown("## 📅 المقارنة السنوية (Year-over-Year)")
-        st.caption("مقارنة قراءات نفس الخط عبر السنوات المختلفة على نفس المحور الزمني (يناير → ديسمبر).")
-
-        yoy_col1, yoy_col2, yoy_col3 = st.columns([2, 2, 1])
-
-        with yoy_col1:
-            yoy_line = st.selectbox("🛢️ اختر الخط:", options=list(VALUE_COLS.keys()), format_func=lambda k: VALUE_COLS[k]['label'], key="yoy_line_select")
-
-        with yoy_col2:
-            yoy_mode_map = {'📈 خطي + نقاط': 'lines+markers', '📉 خط فقط': 'lines', '📊 أعمدة': 'bar'}
-            yoy_mode_label = st.radio("🎨 نوع الرسم:", options=list(yoy_mode_map.keys()), index=0, horizontal=True, key="yoy_chart_mode")
-            yoy_mode = yoy_mode_map[yoy_mode_label]
-
-        with yoy_col3:
-            st.write("")
-            st.write("")
-            show_yoy_table = st.checkbox("📋 جدول المقارنة", value=True, key="yoy_show_table")
-
-        fig_yoy = plot_yoy(df_tank, yoy_line, VALUE_COLS, chart_mode=yoy_mode)
-        st.plotly_chart(fig_yoy, use_container_width=True, theme=None, config={'displayModeBar': True, 'scrollZoom': True, 'toImageButtonOptions': {'format': 'png', 'filename': f'yoy_{yoy_line}_{datetime.now().strftime("%Y%m%d")}', 'height': 800, 'width': 1600, 'scale': 2}})
-
-        if show_yoy_table:
-            yoy_tbl, yoy_label = yoy_summary_table(df_tank, yoy_line, VALUE_COLS)
-            st.markdown(f"### 📊 ملخص سنوي — {yoy_label}")
-            st.dataframe(yoy_tbl.style.format({'المتوسط': '{:,.2f}', 'الإجمالي': '{:,.2f}', 'الأعلى': '{:,.2f}', 'الأدنى': '{:,.2f}', 'الانحراف المعياري': '{:,.2f}', 'التغير % عن السابق': '{:+.2f}%'}, na_rep='—').set_properties(**{'text-align': 'center'}).set_table_styles([dict(selector='th', props=[('text-align', 'center')])]), use_container_width=True, hide_index=True)
-            csv_yoy = yoy_tbl.to_csv(index=False).encode('utf-8-sig')
-            st.download_button("⬇️ تحميل جدول المقارنة CSV", data=csv_yoy, file_name=f'yoy_{yoy_line}_{datetime.now().strftime("%Y%m%d")}.csv', mime='text/csv', key="dl_yoy_csv")
-
-if can_view_camera:
-    with tab2:
-        if is_local_network:
-            import cv2
-            st_autorefresh(interval=20000, key="local_camera_refresh")
-            if os.path.exists(LOCAL_CAMERA_PATH):
-                st.image(LOCAL_CAMERA_PATH, use_container_width=True)
-            else:
-                st.warning("⏳ لم يتم العثور على `live_camera.jpg` بعد.")
-        else:
-            st_autorefresh(interval=10000, key="camera_refresh")
-            st.markdown("<h3 style='text-align: center;'>📹 الكاميرا المباشرة (سحابي)</h3>", unsafe_allow_html=True)
-            GITHUB_TOKEN = st.secrets.get("GITHUB_TOKEN", "")
-            if not GITHUB_TOKEN:
-                st.error("❌ لم يتم العثور على GITHUB_TOKEN في إعدادات Streamlit Cloud.")
-            else:
-                API_URL = "https://api.github.com/repos/nasserab965-art/ajdabiya-control-system/contents/live_camera.jpg"
-                headers = {"Authorization": f"token {GITHUB_TOKEN}", "Accept": "application/vnd.github.v3+json"}
-                try:
-                    response = requests.get(f"{API_URL}?t={int(time.time())}", headers=headers, timeout=10)
-                    if response.status_code == 200:
-                        file_data = response.json()
-                        content_b64 = file_data.get("content")
-                        if content_b64:
-                            img_bytes = base64.b64decode(content_b64)
-                            st.image(img_bytes, use_container_width=True)
-                            st.success(f"🟢 متصل - آخر تحديث: {datetime.now().strftime('%H:%M:%S')}")
-                    else:
-                        st.warning(f"⚠️ فشل جلب الصورة. كود: {response.status_code}")
-                except Exception as e:
-                    st.error(f"❌ خطأ في الاتصال: {e}")
-
-st.markdown("---")
-st.markdown("## 📊 الفاقد فى كميات المياه بخزان اجدابيا= الداخل للخزان - (الخارج من الخزان + الزيادة فى المخزون +البخر)")
-col1, col2, col3 = st.columns([1, 2, 1])
-with col3:
-    if st.button("🏠 العودة للرئيسية", width="stretch", type="primary", key="back_bottom"):
-        st.switch_page("app_main.py")
+                    default_start = default
