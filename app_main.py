@@ -26,7 +26,6 @@ from streamlit_autorefresh import st_autorefresh
 
 from shared import check_login, apply_common_css, back_to_home_button, load_table
 
-
 # ═══════════════════════════════════════════════════════════
 # 🛑 إخفاء الشريط وتقليل المسافات العلوية + تكبير الأيقونات
 # ═══════════════════════════════════════════════════════════
