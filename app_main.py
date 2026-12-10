@@ -9,9 +9,6 @@ import base64
 from datetime import datetime, date, timedelta
 from io import BytesIO
 
-# ═══════════════════════════════════════════════════════════
-# 🛡️ تعديل مسارات النظام (يجب أن يكون في الأعلى)
-# ═══════════════════════════════════════════════════════════
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import streamlit as st
@@ -25,12 +22,9 @@ from streamlit_autorefresh import st_autorefresh
 
 from shared import check_login, apply_common_css, back_to_home_button, load_table
 
-# ═══════════════════════════════════════════════════════════
 # 🛡️ إعدادات الصفحة وإخفاء القائمة الجانبية
-# ═══════════════════════════════════════════════════════════
 st.set_page_config(page_title="التقرير اليومي", page_icon="📋", layout="wide", initial_sidebar_state="collapsed")
 
-# إخفاء القائمة الجانبية بالكامل
 st.markdown("""
 <style>
     [data-testid="collapsedControl"] { display: none !important; }
@@ -47,35 +41,24 @@ st.markdown("""
 
 apply_common_css()
 
-# ═══════════════════════════════════════════════════════════
-# 🛡️ حماية الصفحة والتحقق من الصلاحيات (النسخة الذكية)
-# ═══════════════════════════════════════════════════════════
+# 🛡️ حماية الصفحة
 if 'user_level' not in st.session_state or st.session_state.user_level == 0:
     st.warning("⚠️ أنت غير مسجل دخول حالياً. يرجى تسجيل الدخول أولاً للوصول إلى التقرير اليومي.")
     if st.button("🔐 الانتقال إلى صفحة تسجيل الدخول", type="primary", use_container_width=True):
         st.switch_page("app_main.py")
     st.stop()
 
-# ═══════════════════════════════════════════════════════════
 # ⚙️ الإعدادات العامة والمسارات
-# ═══════════════════════════════════════════════════════════
 is_local_network = platform.system() == "Windows"
-
 NETWORK_PDF_PATH = r'\\CTRL-ROOM\ctsh\Daily_rep.pdf'
 LOCAL_IMAGE_PATH = 'Daily_rep.png'
 LOCAL_CAMERA_PATH = 'live_camera.jpg'
 MAINJOB_PATH = 'mainjob.xlsx'
 
-MAINJOB_SHEETS = [
-    'my_job - 2025', 'my_job2 - 2026', 'my_job - 2027',
-    'my_job - 2028', 'my_job - 2029', 'my_job - 2030',
-]
-
+MAINJOB_SHEETS = ['my_job - 2025', 'my_job2 - 2026', 'my_job - 2027', 'my_job - 2028', 'my_job - 2029', 'my_job - 2030']
 MIN_DATE = '2025-01-01'
 
-# ═══════════════════════════════════════════════════════════
 # 🖼️ دوال معالجة الصور
-# ═══════════════════════════════════════════════════════════
 def optimize_image(image_path, max_width=2500):
     try:
         img = Image.open(image_path)
@@ -84,8 +67,7 @@ def optimize_image(image_path, max_width=2500):
             new_size = (max_width, int(img.height * ratio))
             img = img.resize(new_size, Image.LANCZOS)
         img.save(image_path, optimize=True, quality=92)
-    except Exception:
-        pass
+    except Exception: pass
 
 def add_timestamp_to_image(image_path):
     try:
@@ -96,12 +78,10 @@ def add_timestamp_to_image(image_path):
         try:
             bbox = draw.textbbox((x, y), ts)
             draw.rectangle([bbox[0]-4, bbox[1]-4, bbox[2]+4, bbox[3]+4], fill=(255,255,255))
-        except Exception:
-            pass
+        except Exception: pass
         draw.text((x, y), ts, fill=(200, 0, 0))
         img.save(image_path, optimize=True, quality=92)
-    except Exception:
-        pass
+    except Exception: pass
 
 def add_watermark_to_image(image_path, text="غرفة تحكم اجدابيا"):
     try:
@@ -114,15 +94,12 @@ def add_watermark_to_image(image_path, text="غرفة تحكم اجدابيا"):
             try:
                 font = ImageFont.truetype(fn, font_size)
                 break
-            except Exception:
-                continue
-        if font is None:
-            font = ImageFont.load_default()
+            except Exception: continue
+        if font is None: font = ImageFont.load_default()
         try:
             bbox = draw.textbbox((0,0), text, font=font)
             tw, th = bbox[2]-bbox[0], bbox[3]-bbox[1]
-        except Exception:
-            tw, th = font_size*len(text)//2, font_size
+        except Exception: tw, th = font_size*len(text)//2, font_size
         margin = 15
         x = img.width - tw - margin
         y = img.height - th - margin
@@ -131,17 +108,13 @@ def add_watermark_to_image(image_path, text="غرفة تحكم اجدابيا"):
         draw.text((x, y), text, fill=(180,0,0,220), font=font)
         combined = Image.alpha_composite(img, overlay)
         combined.convert("RGB").save(image_path, optimize=True, quality=92)
-    except Exception:
-        pass
+    except Exception: pass
 
-# ═══════════════════════════════════════════════════════════
 # 🌟 دالة التحويل الذكية
-# ═══════════════════════════════════════════════════════════
 def convert_pdf_to_image():
     if not is_local_network:
         GITHUB_TOKEN = st.secrets.get("GITHUB_TOKEN", "")
-        if not GITHUB_TOKEN:
-            return False, "❌ لم يتم العثور على GITHUB_TOKEN في إعدادات Streamlit Cloud."
+        if not GITHUB_TOKEN: return False, "❌ لم يتم العثور على GITHUB_TOKEN."
         try:
             headers = {"Authorization": f"token {GITHUB_TOKEN}"}
             url = f"https://api.github.com/repos/nasserab965-art/ajdabiya-control-system/contents/Daily_rep.pdf?t={int(time.time())}"
@@ -155,103 +128,74 @@ def convert_pdf_to_image():
                     page = doc[0]
                     mat = fitz.Matrix(3, 3)
                     pix = page.get_pixmap(matrix=mat, alpha=False)
-                    if os.path.exists(LOCAL_IMAGE_PATH):
-                        os.remove(LOCAL_IMAGE_PATH)
+                    if os.path.exists(LOCAL_IMAGE_PATH): os.remove(LOCAL_IMAGE_PATH)
                     pix.save(LOCAL_IMAGE_PATH)
                     doc.close()
-                    optimize_image(LOCAL_IMAGE_PATH, max_width=2500)
+                    optimize_image(LOCAL_IMAGE_PATH)
                     add_timestamp_to_image(LOCAL_IMAGE_PATH)
-                    add_watermark_to_image(LOCAL_IMAGE_PATH, text="غرفة تحكم اجدابيا")
-                    return True, "✅ تم تحديث التقرير من GitHub بنجاح!"
-                return False, "⚠️ ملف الـ PDF موجود في GitHub لكنه فارغ."
-            return False, f"⚠️ فشل جلب الـ PDF من GitHub. كود الخطأ: {response.status_code}"
-        except Exception as e:
-            return False, f"❌ حدث خطأ أثناء جلب الـ PDF: {e}"
+                    add_watermark_to_image(LOCAL_IMAGE_PATH)
+                    return True, "✅ تم تحديث التقرير بنجاح!"
+                return False, "⚠️ الملف فارغ."
+            return False, f"⚠️ فشل الجلب. كود: {response.status_code}"
+        except Exception as e: return False, f"❌ خطأ: {e}"
     else:
-        if not os.path.exists(NETWORK_PDF_PATH):
-            return False, f"❌ لا يمكن الوصول لملف الـ PDF في المسار:\n`{NETWORK_PDF_PATH}`"
+        if not os.path.exists(NETWORK_PDF_PATH): return False, f"❌ لا يمكن الوصول للمسار: {NETWORK_PDF_PATH}"
         try:
             doc = fitz.open(NETWORK_PDF_PATH)
             page = doc[0]
             mat = fitz.Matrix(3, 3)
             pix = page.get_pixmap(matrix=mat, alpha=False)
-            if os.path.exists(LOCAL_IMAGE_PATH):
-                os.remove(LOCAL_IMAGE_PATH)
+            if os.path.exists(LOCAL_IMAGE_PATH): os.remove(LOCAL_IMAGE_PATH)
             pix.save(LOCAL_IMAGE_PATH)
             doc.close()
-            optimize_image(LOCAL_IMAGE_PATH, max_width=2500)
+            optimize_image(LOCAL_IMAGE_PATH)
             add_timestamp_to_image(LOCAL_IMAGE_PATH)
-            add_watermark_to_image(LOCAL_IMAGE_PATH, text="غرفة تحكم اجدابيا")
-            return True, "✅ تم تحديث صورة التقرير من الشبكة بنجاح!"
-        except Exception as e:
-            return False, f"❌ خطأ أثناء التحويل: {e}"
+            add_watermark_to_image(LOCAL_IMAGE_PATH)
+            return True, "✅ تم تحديث صورة التقرير بنجاح!"
+        except Exception as e: return False, f"❌ خطأ: {e}"
 
-# ═══════════════════════════════════════════════════════════
 # 🌟 تعريف الأعمدة
-# ═══════════════════════════════════════════════════════════
 DATE_COL_INDEX = 0
 DATE_COL = 'DATE_INTERNAL'
-
 VALUE_COLS = {
-    'COL_SS':  {'label': 'S/S TOT AJD',    'color': '#F9CA24', 'index': 14},
-    'COL_TB':  {'label': 'T/B TOT AJD',    'color': '#AFFF00', 'index': 16},
-    'COL_AB':  {'label': 'A/B TOT AJD',    'color': '#4A90D9', 'index': 20},
-    'COL_AS':  {'label': 'A/S TOT AJD',    'color': '#FF6B6B', 'index': 21},
-    'COL_LOS': {'label': 'AJD_LOSES',      'color': '#FFFB6B', 'index': 29},
+    'COL_SS': {'label': 'S/S TOT AJD', 'color': '#F9CA24', 'index': 14},
+    'COL_TB': {'label': 'T/B TOT AJD', 'color': '#AFFF00', 'index': 16},
+    'COL_AB': {'label': 'A/B TOT AJD', 'color': '#4A90D9', 'index': 20},
+    'COL_AS': {'label': 'A/S TOT AJD', 'color': '#FF6B6B', 'index': 21},
+    'COL_LOS': {'label': 'AJD_LOSES', 'color': '#FFFB6B', 'index': 29},
     'COL_RES': {'label': 'RES. LEVEL AJD', 'color': '#FFFFFF', 'index': 24},
 }
-
-YEAR_COLORS = {
-    2025: '#4A90D9', 2026: '#AFFF00', 2027: '#F9CA24',
-    2028: '#FF6B6B', 2029: '#B084FF', 2030: '#00E5FF',
-}
+YEAR_COLORS = {2025: '#4A90D9', 2026: '#AFFF00', 2027: '#F9CA24', 2028: '#FF6B6B', 2029: '#B084FF', 2030: '#00E5FF'}
 
 @st.cache_data(ttl=10, show_spinner=False)
 def load_tank_data(path, sheet_names):
-    if isinstance(sheet_names, str):
-        sheet_names = [sheet_names]
-    frames = []
-    info_lines = []
-    loaded_sheets = []
+    if isinstance(sheet_names, str): sheet_names = [sheet_names]
+    frames, info_lines, loaded_sheets = [], [], []
     needed_indices = [DATE_COL_INDEX] + [m['index'] for m in VALUE_COLS.values()]
     max_needed = max(needed_indices)
-
     for sheet in sheet_names:
         try:
             raw = pd.read_excel(path, sheet_name=sheet, header=None)
             if raw.empty or raw.shape[1] <= max_needed:
-                info_lines.append(f"⚠️ شيت '{sheet}': عدد الأعمدة غير كافٍ → تم التخطي")
+                info_lines.append(f"⚠️ شيت '{sheet}': أعمدة غير كافية")
                 continue
             data = pd.DataFrame()
             data[DATE_COL] = pd.to_datetime(raw.iloc[:, DATE_COL_INDEX], errors='coerce')
             for key, meta in VALUE_COLS.items():
                 data[key] = pd.to_numeric(raw.iloc[:, meta['index']], errors='coerce')
-            data = data.dropna(subset=[DATE_COL])
-            data = data.dropna(how='all', subset=list(VALUE_COLS.keys()))
+            data = data.dropna(subset=[DATE_COL]).dropna(how='all', subset=list(VALUE_COLS.keys()))
             if data.empty:
-                info_lines.append(f"ℹ️ شيت '{sheet}': فارغ → تم التخطي")
+                info_lines.append(f"ℹ️ شيت '{sheet}': فارغ")
                 continue
             data['_sheet'] = sheet
             frames.append(data)
             loaded_sheets.append(f"{sheet} ({len(data)})")
-        except ValueError:
-            info_lines.append(f"⚠️ شيت '{sheet}': غير موجود في الملف")
-        except Exception as e:
-            info_lines.append(f"❌ شيت '{sheet}': {e}")
-
-    if not frames:
-        return None, "❌ لم يتم تحميل أي شيت.\n" + "\n".join(info_lines)
-
+        except Exception as e: info_lines.append(f"❌ شيت '{sheet}': {e}")
+    if not frames: return None, "❌ لم يتم تحميل أي شيت.\n" + "\n".join(info_lines)
     combined = pd.concat(frames, ignore_index=True)
     combined = combined[combined[DATE_COL] >= pd.to_datetime(MIN_DATE)]
-
-    if combined.empty:
-        return None, f"ℹ️ لا توجد بيانات بعد تاريخ {MIN_DATE}."
-
-    combined = (combined.sort_values([DATE_COL, '_sheet'])
-                .drop_duplicates(subset=[DATE_COL], keep='last')
-                .drop(columns=['_sheet']).sort_values(DATE_COL).reset_index(drop=True))
-
+    if combined.empty: return None, f"ℹ️ لا توجد بيانات بعد {MIN_DATE}."
+    combined = (combined.sort_values([DATE_COL, '_sheet']).drop_duplicates(subset=[DATE_COL], keep='last').drop(columns=['_sheet']).sort_values(DATE_COL).reset_index(drop=True))
     header = f"✅ تم تحميل {len(combined)} صف من: " + " | ".join(loaded_sheets)
     msg = header + ("\n" + "\n".join(info_lines) if info_lines else "")
     return combined, msg
@@ -261,21 +205,19 @@ def plot_tank_data(df, chart_type='lines+markers', year_label=''):
     for col, meta in VALUE_COLS.items():
         if col in df.columns:
             if chart_type == 'bar':
-                fig.add_trace(go.Bar(x=df[DATE_COL], y=df[col], name=meta['label'], marker=dict(color=meta['color']), hovertemplate=f"<b>{meta['label']}</b><br>التاريخ: %{{x|%Y-%m-%d}}<br>القيمة: %{{y:,.2f}}<extra></extra>"))
+                fig.add_trace(go.Bar(x=df[DATE_COL], y=df[col], name=meta['label'], marker=dict(color=meta['color'])))
             else:
-                fig.add_trace(go.Scatter(x=df[DATE_COL], y=df[col], mode=chart_type, name=meta['label'], line=dict(color=meta['color'], width=2.5), marker=dict(size=6, color=meta['color']), hovertemplate=f"<b>{meta['label']}</b><br>التاريخ: %{{x|%Y-%m-%d}}<br>القيمة: %{{y:,.2f}}<extra></extra>"))
+                fig.add_trace(go.Scatter(x=df[DATE_COL], y=df[col], mode=chart_type, name=meta['label'], line=dict(color=meta['color'], width=2.5), marker=dict(size=6, color=meta['color'])))
     barmode = 'group' if chart_type == 'bar' else None
     title_text = f'📊 قراءات الخطوط - {year_label}' if year_label else '📊 قراءات الخطوط'
-    fig.update_layout(title=dict(text=title_text, font=dict(size=24, color='#F9CA24', family='Arial'), x=0.5, xanchor='center'), paper_bgcolor='#0B1E3F', plot_bgcolor='#163A6B', font=dict(color='#E8F4FD', size=14, family='Arial'), xaxis=dict(title='📅 التاريخ', gridcolor='rgba(74, 144, 217, 0.25)', showline=True, linecolor='#4A90D9', linewidth=2, tickformat='%Y-%m-%d'), yaxis=dict(title='📈 القراءة', gridcolor='rgba(74, 144, 217, 0.25)', showline=True, linecolor='#4A90D9', linewidth=2, tickformat=',.0f'), hovermode='x unified', barmode=barmode, legend=dict(orientation='h', yanchor='bottom', y=1.02, xanchor='center', x=0.5, bgcolor='rgba(11, 30, 63, 0.9)', bordercolor='#4A90D9', borderwidth=2, font=dict(size=14, color='#FFFFFF')), margin=dict(l=70, r=30, t=100, b=70), height=550, dragmode='pan', modebar=dict(orientation='v', bgcolor='rgba(11, 30, 63, 0.7)', color='#FFFFFF', activecolor='#F9CA24'))
+    fig.update_layout(title=dict(text=title_text, font=dict(size=24, color='#F9CA24', family='Arial'), x=0.5, xanchor='center'), paper_bgcolor='#0B1E3F', plot_bgcolor='#163A6B', font=dict(color='#E8F4FD', size=14, family='Arial'), xaxis=dict(title='📅 التاريخ', gridcolor='rgba(74, 144, 217, 0.25)', showline=True, linecolor='#4A90D9', linewidth=2, tickformat='%Y-%m-%d'), yaxis=dict(title='📈 القراءة', gridcolor='rgba(74, 144, 217, 0.25)', showline=True, linecolor='#4A90D9', linewidth=2, tickformat=',.0f'), hovermode='x unified', barmode=barmode, legend=dict(orientation='h', yanchor='bottom', y=1.02, xanchor='center', x=0.5, bgcolor='rgba(11, 30, 63, 0.9)', bordercolor='#4A90D9', borderwidth=2, font=dict(size=14, color='#FFFFFF')), margin=dict(l=70, r=30, t=100, b=70), height=550, dragmode='pan')
     return fig
 
 def plot_yoy(df, column_key, value_cols_meta, chart_mode='lines+markers'):
-    meta  = value_cols_meta[column_key]
+    meta = value_cols_meta[column_key]
     label = meta['label']
     d = df[['DATE_INTERNAL', column_key]].dropna().copy()
-    d['year']  = d['DATE_INTERNAL'].dt.year
-    d['month'] = d['DATE_INTERNAL'].dt.month
-    d['day']   = d['DATE_INTERNAL'].dt.day
+    d['year'], d['month'], d['day'] = d['DATE_INTERNAL'].dt.year, d['DATE_INTERNAL'].dt.month, d['DATE_INTERNAL'].dt.day
     d['mmdd'] = pd.to_datetime(dict(year=2024, month=d['month'], day=d['day']), errors='coerce')
     d = d.dropna(subset=['mmdd'])
     fig = go.Figure()
@@ -284,10 +226,10 @@ def plot_yoy(df, column_key, value_cols_meta, chart_mode='lines+markers'):
         if sub.empty: continue
         color = YEAR_COLORS.get(year, '#FFFFFF')
         if chart_mode == 'bar':
-            fig.add_trace(go.Bar(x=sub['mmdd'], y=sub[column_key], name=str(year), marker=dict(color=color, opacity=0.75), hovertemplate=f"<b>{label} — {year}</b><br>التاريخ: %{{x|%d %b}}<br>القيمة: %{{y:,.2f}}<extra></extra>"))
+            fig.add_trace(go.Bar(x=sub['mmdd'], y=sub[column_key], name=str(year), marker=dict(color=color, opacity=0.75)))
         else:
-            fig.add_trace(go.Scatter(x=sub['mmdd'], y=sub[column_key], mode=chart_mode, name=str(year), line=dict(color=color, width=2.5), marker=dict(size=5, color=color), hovertemplate=f"<b>{label} — {year}</b><br>التاريخ: %{{x|%d %b}}<br>القيمة: %{{y:,.2f}}<extra></extra>"))
-    fig.update_layout(title=dict(text=f"📊 مقارنة سنوية (YoY) — {label}", font=dict(size=22, color='#F9CA24', family='Arial'), x=0.5, xanchor='center'), paper_bgcolor='#0B1E3F', plot_bgcolor='#163A6B', font=dict(color='#E8F4FD', size=13, family='Arial'), xaxis=dict(title='📅 الشهر', tickformat='%b', dtick='M1', gridcolor='rgba(74,144,217,0.25)', showline=True, linecolor='#4A90D9', linewidth=2), yaxis=dict(title='📈 القراءة', gridcolor='rgba(74,144,217,0.25)', showline=True, linecolor='#4A90D9', linewidth=2, tickformat=',.0f'), hovermode='x unified', barmode='group' if chart_mode == 'bar' else None, legend=dict(orientation='h', yanchor='bottom', y=1.02, xanchor='center', x=0.5, bgcolor='rgba(11,30,63,0.9)', bordercolor='#4A90D9', borderwidth=2, font=dict(size=14, color='#FFFFFF'), title='السنة'), margin=dict(l=70, r=30, t=100, b=70), height=560, dragmode='pan', modebar=dict(orientation='v', bgcolor='rgba(11, 30, 63, 0.7)', color='#FFFFFF', activecolor='#F9CA24'))
+            fig.add_trace(go.Scatter(x=sub['mmdd'], y=sub[column_key], mode=chart_mode, name=str(year), line=dict(color=color, width=2.5), marker=dict(size=5, color=color)))
+    fig.update_layout(title=dict(text=f"📊 مقارنة سنوية (YoY) — {label}", font=dict(size=22, color='#F9CA24', family='Arial'), x=0.5, xanchor='center'), paper_bgcolor='#0B1E3F', plot_bgcolor='#163A6B', font=dict(color='#E8F4FD', size=13, family='Arial'), xaxis=dict(title='📅 الشهر', tickformat='%b', dtick='M1', gridcolor='rgba(74,144,217,0.25)', showline=True, linecolor='#4A90D9', linewidth=2), yaxis=dict(title='📈 القراءة', gridcolor='rgba(74,144,217,0.25)', showline=True, linecolor='#4A90D9', linewidth=2, tickformat=',.0f'), hovermode='x unified', barmode='group' if chart_mode == 'bar' else None, legend=dict(orientation='h', yanchor='bottom', y=1.02, xanchor='center', x=0.5, bgcolor='rgba(11,30,63,0.9)', bordercolor='#4A90D9', borderwidth=2, font=dict(size=14, color='#FFFFFF'), title='السنة'), margin=dict(l=70, r=30, t=100, b=70), height=560, dragmode='pan')
     return fig
 
 def yoy_summary_table(df, column_key, value_cols_meta):
@@ -299,10 +241,8 @@ def yoy_summary_table(df, column_key, value_cols_meta):
         s = g[column_key]
         rows.append({'السنة': int(year), 'عدد القراءات': len(s), 'المتوسط': s.mean(), 'الإجمالي': s.sum(), 'الأعلى': s.max(), 'الأدنى': s.min(), 'الانحراف المعياري': s.std()})
     tbl = pd.DataFrame(rows).sort_values('السنة').reset_index(drop=True)
-    if len(tbl) > 1:
-        tbl['التغير % عن السابق'] = (tbl['المتوسط'].pct_change() * 100).round(2)
-    else:
-        tbl['التغير % عن السابق'] = None
+    if len(tbl) > 1: tbl['التغير % عن السابق'] = (tbl['المتوسط'].pct_change() * 100).round(2)
+    else: tbl['التغير % عن السابق'] = None
     return tbl, label
 
 def render_tank_stats(df):
@@ -313,17 +253,16 @@ def render_tank_stats(df):
         if series.empty: continue
         valid_items.append((col, meta, series))
     if not valid_items:
-        st.info("ℹ️ لا توجد بيانات كافية لعرض الإحصائيات في الفترة المحددة.")
+        st.info("ℹ️ لا توجد بيانات كافية.")
         return
     stat_cols = st.columns(len(valid_items))
     for idx, (col, meta, series) in enumerate(valid_items):
-        last_val = series.iloc[-1]
-        prev_val = series.iloc[-2] if len(series) > 1 else last_val
+        last_val, prev_val = series.iloc[-1], series.iloc[-2] if len(series) > 1 else series.iloc[-1]
         delta = last_val - prev_val
         total_sum = series.sum()
-        if delta > 0: delta_color = '#AFFF00'; delta_icon = '▲'
-        elif delta < 0: delta_color = '#FF6B6B'; delta_icon = '▼'
-        else: delta_color = '#E8F4FD'; delta_icon = '●'
+        if delta > 0: delta_color, delta_icon = '#AFFF00', '▲'
+        elif delta < 0: delta_color, delta_icon = '#FF6B6B', '▼'
+        else: delta_color, delta_icon = '#E8F4FD', '●'
         with stat_cols[idx]:
             st.markdown(f"""<div style="background: linear-gradient(135deg, #0B1E3F 0%, #163A6B 100%); border-radius: 12px; padding: 20px 15px; border-right: 5px solid {meta['color']}; direction: rtl; text-align: center; min-height: 280px; box-shadow: 0 0 15px rgba(74, 144, 217, 0.2);"><div style="color: {meta['color']}; font-size: 18px; font-weight: bold; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid #4A90D9;">🛢️ خط {meta['label']}</div><div style="color: #FFFFFF; font-size: 28px; font-weight: bold; margin: 10px 0;">{last_val:,.2f}</div><div style="color: #AFFF00; font-size: 14px; margin-bottom: 8px;">⏱️ آخر قراءة</div><div style="color: {delta_color}; font-size: 16px; font-weight: bold; margin-bottom: 15px; background: rgba(0,0,0,0.2); border-radius: 6px; padding: 6px 10px; display: inline-block;">{delta_icon} {abs(delta):,.2f} عن الأمس</div><div style="color: #E8F4FD; font-size: 16px; line-height: 2; text-align: right; padding: 0 10px;">📊 <b>المتوسط:</b> {series.mean():,.2f}<br>📈 <b>الأعلى:</b> {series.max():,.2f}<br>📉 <b>الأدنى:</b> {series.min():,.2f}</div>""", unsafe_allow_html=True)
             if col != 'COL_RES':
@@ -331,90 +270,65 @@ def render_tank_stats(df):
             st.markdown("</div>", unsafe_allow_html=True)
 
 col_title, col_btn = st.columns([3, 1])
-with col_title:
-    st.markdown("""<h2 style='margin: 0; padding-bottom: 5px; font-family: Arial; font-size: 24px; color: #1A5276;'>📋 التقرير اليومي + 📹 المباشر</h2>""", unsafe_allow_html=True)
+with col_title: st.markdown("""<h2 style='margin: 0; padding-bottom: 5px; font-family: Arial; font-size: 24px; color: #1A5276;'>📋 التقرير اليومي + 📹 المباشر</h2>""", unsafe_allow_html=True)
 with col_btn:
-    if st.button("🏠 العودة للرئيسية", width="stretch", type="primary", key="back_top"):
-        st.switch_page("app_main.py")
+    if st.button("🏠 العودة للرئيسية", use_container_width=True, type="primary", key="back_top"): st.switch_page("app_main.py")
 
-# ═══════════════════════════════════════════════════════════
-# 🎯 بناء التبويبات بناءً على الصلاحيات
-# ═══════════════════════════════════════════════════════════
 can_view_camera = True 
-if can_view_camera:
-    tab1, tab2 = st.tabs(["📋 التقرير اليومي", "📹 المباشر | لقطة كل 30 ثانية"])
-else:
-    tab1, = st.tabs(["📋 التقرير اليومي"])
+if can_view_camera: tab1, tab2 = st.tabs(["📋 التقرير اليومي", "📹 المباشر | لقطة كل 30 ثانية"])
+else: tab1, = st.tabs(["📋 التقرير اليومي"])
 
 with tab1:
     st.markdown("""<div style="background: linear-gradient(135deg, #0B1E3F 0%, #163A6B 50%, #1E5A96 100%); border-radius: 22px; padding: 45px 50px; margin: 20px 0 30px 0; border: 2px solid #4A90D9; box-shadow: 0 0 25px rgba(74, 144, 217, 0.35), 0 0 70px rgba(74, 144, 217, 0.15), inset 0 0 50px rgba(74, 144, 217, 0.08); direction: rtl; text-align: center;"><h1 style="color: #F9CA24; font-size: 48px; margin: 0 0 25px 0; text-shadow: 2px 2px 10px rgba(0,0,0,0.5); font-weight: bold; font-family: Arial, sans-serif;">🌟 مشروع النهر الصناعى - المرحلة الأولى 🌟</h1><h2 style="color: #FFFFFF; font-size: 38px; margin: 0 0 35px 0; text-shadow: 1px 1px 5px rgba(0,0,0,0.5); font-weight: bold; font-family: Arial, sans-serif;">📍 غرفة تحكم اجدابيا</h2><p style="font-size: 28px; color: #E8F4FD; line-height: 2.3; margin: 0 auto; font-weight: 400; font-family: Arial, sans-serif; max-width: 1100px;"><strong style="color: #AFFF00; font-size: 32px;">بمشيئة الله وفضله</strong> في هذا المشروع الضخم <strong style="color: #F9CA24; font-size: 30px;">( مشروع النهر الصناعى - المرحلة الأولى )</strong>، " فأنا <strong style="color: #F9CA24; font-size: 30px;">( موقع خزان التجميع والموازنة - اجدابيا )</strong> <strong style="color: #AFFF00; font-size: 28px;">النقطة التي تتلاقى فيها كل الإمدادات، والعين التي ترى أول خيط من خلل في شبكة التوزيع. مكاني ليس مجرد موقع عمل، بل هو غرفة التحكم التي تبدأ منها رحلة استقرار المياه، وتنتهي إليها أي إشارة خطر.</strong>"</p><p style="font-size: 26px; color: #FFFFFF; margin: 35px 0 0 0; font-style: italic; text-shadow: 1px 1px 4px rgba(0,0,0,0.4); font-family: Arial, sans-serif;"><strong> ❤️ مثلما يعكس نبض القلب صحة الجسد، تعكس قراءاتي صحة شبكة توزيع المياه بأكملها ❤️ </strong></p><p style="text-align: left; color: #F9CA24; font-size: 24px; margin: 30px 0 0 0; font-weight: bold; font-family: Arial, sans-serif;">✍️ م. ناصر</p></div>""", unsafe_allow_html=True)
-    
     st.markdown(f"""<div style="background: rgba(74, 144, 217, 0.1); border-right: 4px solid #4A90D9; border-radius: 8px; padding: 12px 20px; margin-bottom: 15px; direction: rtl; font-family: Arial, sans-serif;"><span style="color: #4A90D9; font-size: 16px; font-weight: bold;">📡 المصدر:</span><code style="color: #AFFF00; font-size: 15px; background: rgba(0,0,0,0.3); padding: 2px 8px; border-radius: 4px; margin-right: 10px;">{NETWORK_PDF_PATH}</code></div>""", unsafe_allow_html=True)
-
     st.markdown("### 📋 التقرير اليومي - Daily_rep")
 
     if is_local_network:
         if not os.path.exists(LOCAL_IMAGE_PATH) or (os.path.exists(NETWORK_PDF_PATH) and os.path.getmtime(NETWORK_PDF_PATH) > os.path.getmtime(LOCAL_IMAGE_PATH)):
-            with st.spinner('🔄 تم اكتشاف تحديث جديد، جاري التحديث...'):
-                convert_pdf_to_image()
+            with st.spinner('🔄 جاري التحديث...'): convert_pdf_to_image()
     else:
-        with st.spinner('🔄 جاري جلب أحدث تقرير من السحابة...'):
-            convert_pdf_to_image()
+        with st.spinner('🔄 جاري جلب أحدث تقرير...'): convert_pdf_to_image()
 
     col1, col2 = st.columns([1, 1])
     with col1:
-        if st.button("🔄 إعادة توليد التقرير", width="stretch", type="primary"):
+        if st.button("🔄 إعادة توليد التقرير", use_container_width=True, type="primary"):
             with st.spinner('⏳ جاري التحويل...'):
                 ok, msg = convert_pdf_to_image()
-                if ok:
-                    st.success(msg)
-                    st.rerun()
-                else:
-                    st.error(msg)
-
+                if ok: st.success(msg); st.rerun()
+                else: st.error(msg)
     with col2:
         if os.path.exists(LOCAL_IMAGE_PATH):
             mtime = datetime.fromtimestamp(os.path.getmtime(LOCAL_IMAGE_PATH))
             st.info(f"📅 آخر تحديث للصورة: {mtime.strftime('%Y-%m-%d %H:%M')}")
 
     st.markdown("---")
-
     if os.path.exists(LOCAL_IMAGE_PATH):
         try:
             img_width = st.slider("🔍 حجم العرض:", 600, 2500, 2200, 100, key="img_w")
             st.image(LOCAL_IMAGE_PATH, width=img_width)
             with open(LOCAL_IMAGE_PATH, "rb") as f:
-                st.download_button("🖼️ تحميل الصورة PNG", data=f.read(), file_name=f'Daily_rep_{datetime.now().strftime("%Y%m%d_%H%M%S")}.png', mime='image/png', width="stretch")
+                st.download_button("🖼️ تحميل الصورة PNG", data=f.read(), file_name=f'Daily_rep_{datetime.now().strftime("%Y%m%d_%H%M%S")}.png', mime='image/png', use_container_width=True)
         except Exception as e:
-            st.error(f"❌ حدث خطأ أثناء قراءة الصورة: {e}. جاري محاولة إعادة توليدها...")
-            if os.path.exists(LOCAL_IMAGE_PATH):
-                os.remove(LOCAL_IMAGE_PATH)
-            convert_pdf_to_image()
-            st.rerun()
-    else:
-        st.warning("⏳ جاري تحضير التقرير... اضغط زر إعادة التوليد")
+            st.error(f"❌ حدث خطأ: {e}. جاري إعادة التوليد...")
+            if os.path.exists(LOCAL_IMAGE_PATH): os.remove(LOCAL_IMAGE_PATH)
+            convert_pdf_to_image(); st.rerun()
+    else: st.warning("⏳ جاري تحضير التقرير... اضغط زر إعادة التوليد")
 
     st.markdown("---")
     st.markdown("## 📊 قراءات الخطوط - 2026 فما بعد")
-
     df_tank, load_info = load_tank_data(MAINJOB_PATH, MAINJOB_SHEETS)
 
-    if df_tank is None or df_tank.empty:
-        st.warning(load_info)
+    if df_tank is None or df_tank.empty: st.warning(load_info)
     else:
         st.caption(load_info)
-
         with st.expander("🔍 فحص أعمدة الإكسل (للمراجعة فقط)"):
             try:
                 _raw = pd.read_excel(MAINJOB_PATH, sheet_name=MAINJOB_SHEETS[0], header=None, nrows=8)
                 st.write(f"**عدد الأعمدة:** {_raw.shape[1]}")
                 st.dataframe(_raw, use_container_width=True)
-                st.caption("تأكد من أرقام `index` في `VALUE_COLS` إن اختلف الترتيب.")
-            except Exception as _e:
-                st.info(f"تعذر قراءة الشيت للمراجعة: {_e}")
+            except Exception as _e: st.info(f"تعذر قراءة الشيت: {_e}")
 
         ctrl_col1, ctrl_col2, ctrl_col3 = st.columns([2, 2, 1])
-
         with ctrl_col1:
             chart_type_map = {'📈 خطي + نقاط': 'lines+markers', '📉 خط فقط': 'lines', '📊 أعمدة': 'bar'}
             selected_label = st.radio("🎨 نوع الرسم:", options=list(chart_type_map.keys()), index=0, horizontal=True, key="chart_type_selector")
@@ -425,18 +339,32 @@ with tab1:
             max_available_date = df_tank[DATE_COL].max().date()
             today = datetime.now().date()
             max_date = min(today, max_available_date)
-            if today.day <= 7:
-                default_start = date(today.year, today.month, 1)
+            if today.day <= 7: default_start = date(today.year, today.month, 1)
             else:
-                default_start = max_date - pd.Timedelta
-           if df_filtered.empty:
-            st.warning("⚠️ لا توجد بيانات في الفترة المحددة")
+                default_start = max_date - pd.Timedelta(days=30)
+                if isinstance(default_start, pd.Timestamp): default_start = default_start.date()
+            default_start = max(min_date, default_start)
+            if default_start > max_date: default_start = min_date
+            date_range = st.date_input("📅 الفترة:", value=(default_start, max_date), min_value=min_date, max_value=max_available_date, key="date_range_filter")
+
+        with ctrl_col3:
+            st.write(""); st.write("")
+            show_stats = st.checkbox("📊 إحصائيات", value=True, key="show_stats_cb")
+
+        if isinstance(date_range, tuple) and len(date_range) == 2:
+            start_date, end_date = date_range
+            mask = (df_tank[DATE_COL].dt.date >= start_date) & (df_tank[DATE_COL].dt.date <= end_date)
+            df_filtered = df_tank[mask].copy()
+        else:
+            df_filtered = df_tank.copy()
+            start_date = df_tank[DATE_COL].min().date()
+            end_date = df_tank[DATE_COL].max().date()
+
+        if df_filtered.empty: st.warning("⚠️ لا توجد بيانات في الفترة المحددة")
         else:
             years = sorted(df_filtered[DATE_COL].dt.year.unique())
             year_label = " / ".join(str(y) for y in years)
-
-            st.plotly_chart(plot_tank_data(df_filtered, chart_type, year_label), use_container_width=True, theme=None, config={'displayModeBar': True, 'scrollZoom': True, 'toImageButtonOptions': {'format': 'png', 'filename': f'tank_readings_{year_label.replace(" / ", "_")}_{datetime.now().strftime("%Y%m%d")}', 'height': 800, 'width': 1600, 'scale': 2}})
-
+            st.plotly_chart(plot_tank_data(df_filtered, chart_type, year_label), use_container_width=True, theme=None)
             if show_stats:
                 st.markdown("### 📈 إحصائيات سريعة لكل خط")
                 render_tank_stats(df_filtered)
@@ -446,16 +374,13 @@ with tab1:
                 table_df = df_filtered.copy()
                 rename_map = {DATE_COL: 'اليوم'}
                 for key, meta in VALUE_COLS.items():
-                    if key in table_df.columns:
-                        rename_map[key] = meta['label']
+                    if key in table_df.columns: rename_map[key] = meta['label']
                 table_df = table_df.rename(columns=rename_map)
-                if 'اليوم' in table_df.columns:
-                    table_df['اليوم'] = pd.to_datetime(table_df['اليوم']).dt.strftime('%Y-%m-%d')
+                if 'اليوم' in table_df.columns: table_df['اليوم'] = pd.to_datetime(table_df['اليوم']).dt.strftime('%Y-%m-%d')
                 ordered_cols = ['اليوم'] + [m['label'] for m in VALUE_COLS.values() if m['label'] in table_df.columns]
                 table_df = table_df[ordered_cols]
-                st.dataframe(table_df.style.format({col: '{:,.2f}' for col in ordered_cols if col != 'اليوم'}).set_properties(**{'text-align': 'center'}).set_table_styles([dict(selector='th', props=[('text-align', 'center')])]), use_container_width=True, hide_index=True, height=min(600, 40 + 35 * len(table_df)))
+                st.dataframe(table_df.style.format({col: '{:,.2f}' for col in ordered_cols if col != 'اليوم'}), use_container_width=True, hide_index=True, height=min(600, 40 + 35 * len(table_df)))
                 st.caption(f"📊 عدد الصفوف: {len(table_df)} — من {start_date} إلى {end_date}")
-
                 dl_col1, dl_col2 = st.columns(2)
                 with dl_col1:
                     csv_bytes = table_df.to_csv(index=False).encode('utf-8-sig')
@@ -463,56 +388,45 @@ with tab1:
                 with dl_col2:
                     try:
                         excel_buffer = BytesIO()
-                        with pd.ExcelWriter(excel_buffer, engine='openpyxl') as writer:
-                            table_df.to_excel(writer, index=False, sheet_name='قراءات الخطوط')
+                        with pd.ExcelWriter(excel_buffer, engine='openpyxl') as writer: table_df.to_excel(writer, index=False, sheet_name='قراءات الخطوط')
                         st.download_button("⬇️ تحميل Excel", data=excel_buffer.getvalue(), file_name=f'tank_readings_{start_date}_{end_date}.xlsx', mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', use_container_width=True, key="dl_xlsx_table")
-                    except Exception as e:
-                        st.info(f"ℹ️ تحميل Excel غير متاح الآن ({e}). استخدم CSV.")
+                    except Exception as e: st.info(f"ℹ️ تحميل Excel غير متاح الآن ({e}). استخدم CSV.")
 
         st.markdown("---")
         st.markdown("## 📅 المقارنة السنوية (Year-over-Year)")
-        st.caption("مقارنة قراءات نفس الخط عبر السنوات المختلفة على نفس المحور الزمني (يناير → ديسمبر).")
-
+        st.caption("مقارنة قراءات نفس الخط عبر السنوات المختلفة على نفس المحور الزمني.")
         yoy_col1, yoy_col2, yoy_col3 = st.columns([2, 2, 1])
-
         with yoy_col1:
             yoy_line = st.selectbox("🛢️ اختر الخط:", options=list(VALUE_COLS.keys()), format_func=lambda k: VALUE_COLS[k]['label'], key="yoy_line_select")
-
         with yoy_col2:
             yoy_mode_map = {'📈 خطي + نقاط': 'lines+markers', '📉 خط فقط': 'lines', '📊 أعمدة': 'bar'}
             yoy_mode_label = st.radio("🎨 نوع الرسم:", options=list(yoy_mode_map.keys()), index=0, horizontal=True, key="yoy_chart_mode")
             yoy_mode = yoy_mode_map[yoy_mode_label]
-
         with yoy_col3:
-            st.write("")
-            st.write("")
+            st.write(""); st.write("")
             show_yoy_table = st.checkbox("📋 جدول المقارنة", value=True, key="yoy_show_table")
 
         fig_yoy = plot_yoy(df_tank, yoy_line, VALUE_COLS, chart_mode=yoy_mode)
-        st.plotly_chart(fig_yoy, use_container_width=True, theme=None, config={'displayModeBar': True, 'scrollZoom': True, 'toImageButtonOptions': {'format': 'png', 'filename': f'yoy_{yoy_line}_{datetime.now().strftime("%Y%m%d")}', 'height': 800, 'width': 1600, 'scale': 2}})
+        st.plotly_chart(fig_yoy, use_container_width=True, theme=None)
 
         if show_yoy_table:
             yoy_tbl, yoy_label = yoy_summary_table(df_tank, yoy_line, VALUE_COLS)
             st.markdown(f"### 📊 ملخص سنوي — {yoy_label}")
-            st.dataframe(yoy_tbl.style.format({'المتوسط': '{:,.2f}', 'الإجمالي': '{:,.2f}', 'الأعلى': '{:,.2f}', 'الأدنى': '{:,.2f}', 'الانحراف المعياري': '{:,.2f}', 'التغير % عن السابق': '{:+.2f}%'}, na_rep='—').set_properties(**{'text-align': 'center'}).set_table_styles([dict(selector='th', props=[('text-align', 'center')])]), use_container_width=True, hide_index=True)
+            st.dataframe(yoy_tbl.style.format({'المتوسط': '{:,.2f}', 'الإجمالي': '{:,.2f}', 'الأعلى': '{:,.2f}', 'الأدنى': '{:,.2f}', 'الانحراف المعياري': '{:,.2f}', 'التغير % عن السابق': '{:+.2f}%'}, na_rep='—'), use_container_width=True, hide_index=True)
             csv_yoy = yoy_tbl.to_csv(index=False).encode('utf-8-sig')
             st.download_button("⬇️ تحميل جدول المقارنة CSV", data=csv_yoy, file_name=f'yoy_{yoy_line}_{datetime.now().strftime("%Y%m%d")}.csv', mime='text/csv', key="dl_yoy_csv")
 
 if can_view_camera:
     with tab2:
         if is_local_network:
-            import cv2
             st_autorefresh(interval=20000, key="local_camera_refresh")
-            if os.path.exists(LOCAL_CAMERA_PATH):
-                st.image(LOCAL_CAMERA_PATH, use_container_width=True)
-            else:
-                st.warning("⏳ لم يتم العثور على `live_camera.jpg` بعد.")
+            if os.path.exists(LOCAL_CAMERA_PATH): st.image(LOCAL_CAMERA_PATH, use_container_width=True)
+            else: st.warning("⏳ لم يتم العثور على `live_camera.jpg` بعد.")
         else:
             st_autorefresh(interval=10000, key="camera_refresh")
             st.markdown("<h3 style='text-align: center;'>📹 الكاميرا المباشرة (سحابي)</h3>", unsafe_allow_html=True)
             GITHUB_TOKEN = st.secrets.get("GITHUB_TOKEN", "")
-            if not GITHUB_TOKEN:
-                st.error("❌ لم يتم العثور على GITHUB_TOKEN في إعدادات Streamlit Cloud.")
+            if not GITHUB_TOKEN: st.error("❌ لم يتم العثور على GITHUB_TOKEN.")
             else:
                 API_URL = "https://api.github.com/repos/nasserab965-art/ajdabiya-control-system/contents/live_camera.jpg"
                 headers = {"Authorization": f"token {GITHUB_TOKEN}", "Accept": "application/vnd.github.v3+json"}
@@ -525,14 +439,12 @@ if can_view_camera:
                             img_bytes = base64.b64decode(content_b64)
                             st.image(img_bytes, use_container_width=True)
                             st.success(f"🟢 متصل - آخر تحديث: {datetime.now().strftime('%H:%M:%S')}")
-                    else:
-                        st.warning(f"⚠️ فشل جلب الصورة. كود: {response.status_code}")
-                except Exception as e:
-                    st.error(f"❌ خطأ في الاتصال: {e}")
+                    else: st.warning(f"⚠️ فشل جلب الصورة. كود: {response.status_code}")
+                except Exception as e: st.error(f"❌ خطأ في الاتصال: {e}")
 
 st.markdown("---")
 st.markdown("## 📊 الفاقد فى كميات المياه بخزان اجدابيا= الداخل للخزان - (الخارج من الخزان + الزيادة فى المخزون +البخر)")
 col1, col2, col3 = st.columns([1, 2, 1])
 with col3:
-    if st.button("🏠 العودة للرئيسية", width="stretch", type="primary", key="back_bottom"):
-        st.switch_page("app_main.py")             
+    if st.button("🏠 العودة للرئيسية", use_container_width=True, type="primary", key="back_bottom"):
+        st.switch_page("app_main.py")
