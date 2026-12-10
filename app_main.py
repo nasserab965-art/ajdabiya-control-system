@@ -1,6 +1,8 @@
 """
-الصفحة 1: التقرير اليومي + الكاميرات + قراءات الخطوط (نسخة ذكية مع الصلاحيات)
+التطبيق الرئيسي الموحد: التقرير اليومي + الكاميرات + قراءات الخطوط
+(بدون نظام تسجيل دخول - عرض مباشر)
 """
+import streamlit as st
 import sys
 import os
 import platform
@@ -8,10 +10,6 @@ import time
 import base64
 from datetime import datetime, date, timedelta
 from io import BytesIO
-
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-import streamlit as st
 import pandas as pd
 import plotly.graph_objects as go
 import fitz
@@ -20,11 +18,12 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from streamlit_autorefresh import st_autorefresh
 
-from shared import check_login, apply_common_css, back_to_home_button, load_table
-
+# ═══════════════════════════════════════════════════════════
 # 🛡️ إعدادات الصفحة وإخفاء القائمة الجانبية
-st.set_page_config(page_title="التقرير اليومي", page_icon="📋", layout="wide", initial_sidebar_state="collapsed")
+# ═══════════════════════════════════════════════════════════
+st.set_page_config(page_title="غرفة تحكم اجدابيا", page_icon="📋", layout="wide", initial_sidebar_state="collapsed")
 
+# إخفاء القائمة الجانبية بالكامل
 st.markdown("""
 <style>
     [data-testid="collapsedControl"] { display: none !important; }
@@ -39,26 +38,26 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-apply_common_css()
-
-# 🛡️ حماية الصفحة
-if 'user_level' not in st.session_state or st.session_state.user_level == 0:
-    st.warning("⚠️ أنت غير مسجل دخول حالياً. يرجى تسجيل الدخول أولاً للوصول إلى التقرير اليومي.")
-    if st.button("🔐 الانتقال إلى صفحة تسجيل الدخول", type="primary", use_container_width=True):
-        st.switch_page("app_main.py")
-    st.stop()
-
+# ═══════════════════════════════════════════════════════════
 # ⚙️ الإعدادات العامة والمسارات
+# ═══════════════════════════════════════════════════════════
 is_local_network = platform.system() == "Windows"
+
 NETWORK_PDF_PATH = r'\\CTRL-ROOM\ctsh\Daily_rep.pdf'
 LOCAL_IMAGE_PATH = 'Daily_rep.png'
 LOCAL_CAMERA_PATH = 'live_camera.jpg'
 MAINJOB_PATH = 'mainjob.xlsx'
 
-MAINJOB_SHEETS = ['my_job - 2025', 'my_job2 - 2026', 'my_job - 2027', 'my_job - 2028', 'my_job - 2029', 'my_job - 2030']
+MAINJOB_SHEETS = [
+    'my_job - 2025', 'my_job2 - 2026', 'my_job - 2027',
+    'my_job - 2028', 'my_job - 2029', 'my_job - 2030',
+]
+
 MIN_DATE = '2025-01-01'
 
+# ═══════════════════════════════════════════════════════════
 # 🖼️ دوال معالجة الصور
+# ═══════════════════════════════════════════════════════════
 def optimize_image(image_path, max_width=2500):
     try:
         img = Image.open(image_path)
@@ -110,7 +109,9 @@ def add_watermark_to_image(image_path, text="غرفة تحكم اجدابيا"):
         combined.convert("RGB").save(image_path, optimize=True, quality=92)
     except Exception: pass
 
+# ═══════════════════════════════════════════════════════════
 # 🌟 دالة التحويل الذكية
+# ═══════════════════════════════════════════════════════════
 def convert_pdf_to_image():
     if not is_local_network:
         GITHUB_TOKEN = st.secrets.get("GITHUB_TOKEN", "")
@@ -154,7 +155,9 @@ def convert_pdf_to_image():
             return True, "✅ تم تحديث صورة التقرير بنجاح!"
         except Exception as e: return False, f"❌ خطأ: {e}"
 
+# ═══════════════════════════════════════════════════════════
 # 🌟 تعريف الأعمدة
+# ═══════════════════════════════════════════════════════════
 DATE_COL_INDEX = 0
 DATE_COL = 'DATE_INTERNAL'
 VALUE_COLS = {
@@ -269,18 +272,15 @@ def render_tank_stats(df):
                 st.markdown(f"""<div style="color: #FFFFFF; font-size: 20px; font-weight: bold; margin-top: 15px; background-color: #1E5A96; border-radius: 8px; padding: 8px;">الإجمالي: <span style="color: {meta['color']}; font-size: 22px;">{total_sum:,.2f}</span></div>""", unsafe_allow_html=True)
             st.markdown("</div>", unsafe_allow_html=True)
 
-col_title, col_btn = st.columns([3, 1])
-with col_title: st.markdown("""<h2 style='margin: 0; padding-bottom: 5px; font-family: Arial; font-size: 24px; color: #1A5276;'>📋 التقرير اليومي + 📹 المباشر</h2>""", unsafe_allow_html=True)
-with col_btn:
-    if st.button("🏠 العودة للرئيسية", use_container_width=True, type="primary", key="back_top"): st.switch_page("app_main.py")
-
-can_view_camera = True 
-if can_view_camera: tab1, tab2 = st.tabs(["📋 التقرير اليومي", "📹 المباشر | لقطة كل 30 ثانية"])
-else: tab1, = st.tabs(["📋 التقرير اليومي"])
+# ═══════════════════════════════════════════════════════════
+# 🎯 بناء التبويبات
+# ═══════════════════════════════════════════════════════════
+tab1, tab2 = st.tabs(["📋 التقرير اليومي", "📹 المباشر | لقطة كل 30 ثانية"])
 
 with tab1:
     st.markdown("""<div style="background: linear-gradient(135deg, #0B1E3F 0%, #163A6B 50%, #1E5A96 100%); border-radius: 22px; padding: 45px 50px; margin: 20px 0 30px 0; border: 2px solid #4A90D9; box-shadow: 0 0 25px rgba(74, 144, 217, 0.35), 0 0 70px rgba(74, 144, 217, 0.15), inset 0 0 50px rgba(74, 144, 217, 0.08); direction: rtl; text-align: center;"><h1 style="color: #F9CA24; font-size: 48px; margin: 0 0 25px 0; text-shadow: 2px 2px 10px rgba(0,0,0,0.5); font-weight: bold; font-family: Arial, sans-serif;">🌟 مشروع النهر الصناعى - المرحلة الأولى 🌟</h1><h2 style="color: #FFFFFF; font-size: 38px; margin: 0 0 35px 0; text-shadow: 1px 1px 5px rgba(0,0,0,0.5); font-weight: bold; font-family: Arial, sans-serif;">📍 غرفة تحكم اجدابيا</h2><p style="font-size: 28px; color: #E8F4FD; line-height: 2.3; margin: 0 auto; font-weight: 400; font-family: Arial, sans-serif; max-width: 1100px;"><strong style="color: #AFFF00; font-size: 32px;">بمشيئة الله وفضله</strong> في هذا المشروع الضخم <strong style="color: #F9CA24; font-size: 30px;">( مشروع النهر الصناعى - المرحلة الأولى )</strong>، " فأنا <strong style="color: #F9CA24; font-size: 30px;">( موقع خزان التجميع والموازنة - اجدابيا )</strong> <strong style="color: #AFFF00; font-size: 28px;">النقطة التي تتلاقى فيها كل الإمدادات، والعين التي ترى أول خيط من خلل في شبكة التوزيع. مكاني ليس مجرد موقع عمل، بل هو غرفة التحكم التي تبدأ منها رحلة استقرار المياه، وتنتهي إليها أي إشارة خطر.</strong>"</p><p style="font-size: 26px; color: #FFFFFF; margin: 35px 0 0 0; font-style: italic; text-shadow: 1px 1px 4px rgba(0,0,0,0.4); font-family: Arial, sans-serif;"><strong> ❤️ مثلما يعكس نبض القلب صحة الجسد، تعكس قراءاتي صحة شبكة توزيع المياه بأكملها ❤️ </strong></p><p style="text-align: left; color: #F9CA24; font-size: 24px; margin: 30px 0 0 0; font-weight: bold; font-family: Arial, sans-serif;">✍️ م. ناصر</p></div>""", unsafe_allow_html=True)
     st.markdown(f"""<div style="background: rgba(74, 144, 217, 0.1); border-right: 4px solid #4A90D9; border-radius: 8px; padding: 12px 20px; margin-bottom: 15px; direction: rtl; font-family: Arial, sans-serif;"><span style="color: #4A90D9; font-size: 16px; font-weight: bold;">📡 المصدر:</span><code style="color: #AFFF00; font-size: 15px; background: rgba(0,0,0,0.3); padding: 2px 8px; border-radius: 4px; margin-right: 10px;">{NETWORK_PDF_PATH}</code></div>""", unsafe_allow_html=True)
+    
     st.markdown("### 📋 التقرير اليومي - Daily_rep")
 
     if is_local_network:
@@ -416,35 +416,30 @@ with tab1:
             csv_yoy = yoy_tbl.to_csv(index=False).encode('utf-8-sig')
             st.download_button("⬇️ تحميل جدول المقارنة CSV", data=csv_yoy, file_name=f'yoy_{yoy_line}_{datetime.now().strftime("%Y%m%d")}.csv', mime='text/csv', key="dl_yoy_csv")
 
-if can_view_camera:
-    with tab2:
-        if is_local_network:
-            st_autorefresh(interval=20000, key="local_camera_refresh")
-            if os.path.exists(LOCAL_CAMERA_PATH): st.image(LOCAL_CAMERA_PATH, use_container_width=True)
-            else: st.warning("⏳ لم يتم العثور على `live_camera.jpg` بعد.")
+with tab2:
+    if is_local_network:
+        st_autorefresh(interval=20000, key="local_camera_refresh")
+        if os.path.exists(LOCAL_CAMERA_PATH): st.image(LOCAL_CAMERA_PATH, use_container_width=True)
+        else: st.warning("⏳ لم يتم العثور على `live_camera.jpg` بعد.")
+    else:
+        st_autorefresh(interval=10000, key="camera_refresh")
+        st.markdown("<h3 style='text-align: center;'>📹 الكاميرا المباشرة (سحابي)</h3>", unsafe_allow_html=True)
+        GITHUB_TOKEN = st.secrets.get("GITHUB_TOKEN", "")
+        if not GITHUB_TOKEN: st.error("❌ لم يتم العثور على GITHUB_TOKEN.")
         else:
-            st_autorefresh(interval=10000, key="camera_refresh")
-            st.markdown("<h3 style='text-align: center;'>📹 الكاميرا المباشرة (سحابي)</h3>", unsafe_allow_html=True)
-            GITHUB_TOKEN = st.secrets.get("GITHUB_TOKEN", "")
-            if not GITHUB_TOKEN: st.error("❌ لم يتم العثور على GITHUB_TOKEN.")
-            else:
-                API_URL = "https://api.github.com/repos/nasserab965-art/ajdabiya-control-system/contents/live_camera.jpg"
-                headers = {"Authorization": f"token {GITHUB_TOKEN}", "Accept": "application/vnd.github.v3+json"}
-                try:
-                    response = requests.get(f"{API_URL}?t={int(time.time())}", headers=headers, timeout=10)
-                    if response.status_code == 200:
-                        file_data = response.json()
-                        content_b64 = file_data.get("content")
-                        if content_b64:
-                            img_bytes = base64.b64decode(content_b64)
-                            st.image(img_bytes, use_container_width=True)
-                            st.success(f"🟢 متصل - آخر تحديث: {datetime.now().strftime('%H:%M:%S')}")
-                    else: st.warning(f"⚠️ فشل جلب الصورة. كود: {response.status_code}")
-                except Exception as e: st.error(f"❌ خطأ في الاتصال: {e}")
+            API_URL = "https://api.github.com/repos/nasserab965-art/ajdabiya-control-system/contents/live_camera.jpg"
+            headers = {"Authorization": f"token {GITHUB_TOKEN}", "Accept": "application/vnd.github.v3+json"}
+            try:
+                response = requests.get(f"{API_URL}?t={int(time.time())}", headers=headers, timeout=10)
+                if response.status_code == 200:
+                    file_data = response.json()
+                    content_b64 = file_data.get("content")
+                    if content_b64:
+                        img_bytes = base64.b64decode(content_b64)
+                        st.image(img_bytes, use_container_width=True)
+                        st.success(f"🟢 متصل - آخر تحديث: {datetime.now().strftime('%H:%M:%S')}")
+                else: st.warning(f"⚠️ فشل جلب الصورة. كود: {response.status_code}")
+            except Exception as e: st.error(f"❌ خطأ في الاتصال: {e}")
 
 st.markdown("---")
 st.markdown("## 📊 الفاقد فى كميات المياه بخزان اجدابيا= الداخل للخزان - (الخارج من الخزان + الزيادة فى المخزون +البخر)")
-col1, col2, col3 = st.columns([1, 2, 1])
-with col3:
-    if st.button("🏠 العودة للرئيسية", use_container_width=True, type="primary", key="back_bottom"):
-        st.switch_page("app_main.py")
