@@ -27,15 +27,21 @@ from streamlit_autorefresh import st_autorefresh
 from shared import check_login, apply_common_css, back_to_home_button, load_table
 
 # ═══════════════════════════════════════════════════════════
-# 🛡️ حماية الصفحة والتحقق من الصلاحيات
+# 🛡️ حماية الصفحة والتحقق من الصلاحيات (النسخة الآمنة)
 # ═══════════════════════════════════════════════════════════
-# تم إبقاء شرط تسجيل الدخول فقط، وحذف شرط الصلاحيات [1,2,3,4] للسماح للجميع
-if 'user_level' not in st.session_state or st.session_state.user_level == 0:
+
+# 1. التحقق من وجود المتغير أولاً لتجنب خطأ AttributeError
+if 'user_level' not in st.session_state or st.session_state.get('user_level') is None:
+    # إذا لم يكن مسجلاً، قم بتحويله لصفحة تسجيل الدخول
+    st.switch_page("app_main.py") # أو اسم صفحة تسجيل الدخول لديك
+    st.stop()
+
+# 2. إذا كان المستخدم مسجلاً بالفعل، لكن مستواه 0 (أي محظور)
+if st.session_state.get('user_level') == 0:
     st.error("⛔ غير مصرح لك بالدخول. يرجى تسجيل الدخول أولاً.")
     st.stop()
 
-st.set_page_config(page_title="التقرير اليومي", page_icon="📋", layout="wide")
-apply_common_css()
+# 3. (تم حذف شرط الصلاحيات [1,2,3,4] للسماح للجميع بالدخول)
 
 # ═══════════════════════════════════════════════════════════
 # 🛑 إخفاء الشريط وتقليل المسافات العلوية + تكبير الأيقونات
