@@ -27,19 +27,26 @@ from streamlit_autorefresh import st_autorefresh
 from shared import check_login, apply_common_css, back_to_home_button, load_table
 
 # ═══════════════════════════════════════════════════════════
-# 🛡️ حماية الصفحة والتحقق من الصلاحيات (النسخة الآمنة)
+# 🛡️ حماية الصفحة والتحقق من الصلاحيات (النسخة النهائية)
 # ═══════════════════════════════════════════════════════════
+st.set_page_config(page_title="التقرير اليومي", page_icon="📋", layout="wide", initial_sidebar_state="collapsed")
+
+# إخفاء القائمة الجانبية بالكامل (CSS)
+st.markdown("""
+<style>
+    [data-testid="collapsedControl"] { display: none !important; }
+    [data-testid="stSidebar"] { display: none !important; }
+</style>
+""", unsafe_allow_html=True)
+
+# التحقق من تسجيل الدخول
 if 'user_level' not in st.session_state:
-    st.switch_page("app_main.py") # التوجيه لصفحة الدخول
+    st.warning("⏳ يرجى العودة للصفحة الرئيسية لتسجيل الدخول أولاً.")
     st.stop()
 
 if st.session_state.user_level == 0:
     st.error("⛔ غير مصرح لك بالدخول. يرجى تسجيل الدخول أولاً.")
     st.stop()
-
-st.set_page_config(page_title="التقرير اليومي", page_icon="📋", layout="wide")
-apply_common_css()
-
 # ═══════════════════════════════════════════════════════════
 # 🛑 إخفاء الشريط وتقليل المسافات العلوية + تكبير الأيقونات
 # ═══════════════════════════════════════════════════════════
