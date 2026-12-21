@@ -37,7 +37,7 @@ from shared import check_login, apply_common_css, back_to_home_button, load_tabl
 
 st.set_page_config(page_title="التقرير اليومي", page_icon="📋", layout="wide")
 apply_common_css()
-
+st.write("🔴🔴🔴 إذا قرأت هذا النص، الكود يصل إلى هنا 🔴🔴🔴")
 # ═══════════════════════════════════════════════════════════
 # 🛑 إخفاء الشريط وتقليل المسافات العلوية + تكبير الأيقونات
 # ═══════════════════════════════════════════════════════════
