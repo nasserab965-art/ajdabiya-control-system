@@ -36,6 +36,14 @@ from streamlit_autorefresh import st_autorefresh
 from shared import check_login, apply_common_css, back_to_home_button, load_table
 
 st.set_page_config(page_title="التقرير اليومي", page_icon="📋", layout="wide")
+# ═══════════════════════════════════════════════════════════
+# 🚫 منع الكاش — يجبر المتصفح على تحميل النسخة الجديدة
+# ═══════════════════════════════════════════════════════════
+st.markdown("""
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+""", unsafe_allow_html=True)
 apply_common_css()
 st.write("🔴🔴🔴 إذا قرأت هذا النص، الكود يصل إلى هنا 🔴🔴🔴")
 # ═══════════════════════════════════════════════════════════
