@@ -601,21 +601,24 @@ def show_help_dialog():
     """, unsafe_allow_html=True)
 
 # ═══════════════════════════════════════════════════════════
-# 🎯 رأس الصفحة + زر المساعدة + زر العودة
+# ❓ زر المساعدة — أعلى الصفحة (مضمون 100%)
 # ═══════════════════════════════════════════════════════════
-col_title, col_help, col_btn = st.columns([3, 1, 1])
-with col_title:
+top_col1, top_col2, top_col3 = st.columns([1, 4, 1])
+
+with top_col1:
+    if st.button("❓ مساعدة", key="help_top_btn", use_container_width=True):
+        st.session_state.show_help = not st.session_state.get("show_help", False)
+        st.rerun()
+
+with top_col2:
     st.markdown("""
-    <h2 style='margin: 0; padding-bottom: 5px; font-family: Arial; font-size: 24px; color: #1A5276;'>
+    <h2 style='margin: 0; padding: 5px 0; font-family: Arial; font-size: 24px; color: #1A5276; text-align: center;'>
         📋 التقرير اليومي + 📹 المباشر
     </h2>
     """, unsafe_allow_html=True)
-with col_help:
-    if st.button("❓ مساعدة", width="stretch", key="help_top", help="اضغط لعرض دليل استخدام الصفحة"):
-        st.session_state.show_help = not st.session_state.get("show_help", False)
-        st.rerun()
-with col_btn:
-    if st.button("🏠 العودة للرئيسية", width="stretch", type="primary", key="back_top"):
+
+with top_col3:
+    if st.button("🏠 الرئيسية", key="back_top_btn", use_container_width=True, type="primary"):
         st.switch_page("app_main.py")
 
 # عرض صندوق المساعدة عند الضغط
