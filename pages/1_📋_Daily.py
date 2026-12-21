@@ -1,7 +1,6 @@
 """
 الصفحة 1: التقرير اليومي + الكاميرات + قراءات الخطوط (نسخة ذكية مع الصلاحيات)
 + المقارنة السنوية (Year-over-Year)
-+ زر المساعدة (HTML خالص — لا يتأثر بـ CSS)
 """
 import sys
 import os
@@ -36,16 +35,8 @@ from streamlit_autorefresh import st_autorefresh
 from shared import check_login, apply_common_css, back_to_home_button, load_table
 
 st.set_page_config(page_title="التقرير اليومي", page_icon="📋", layout="wide")
-# ═══════════════════════════════════════════════════════════
-# 🚫 منع الكاش — يجبر المتصفح على تحميل النسخة الجديدة
-# ═══════════════════════════════════════════════════════════
-st.markdown("""
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<meta http-equiv="Pragma" content="no-cache">
-<meta http-equiv="Expires" content="0">
-""", unsafe_allow_html=True)
 apply_common_css()
-st.write("🔴🔴🔴 إذا قرأت هذا النص، الكود يصل إلى هنا 🔴🔴🔴")
+
 # ═══════════════════════════════════════════════════════════
 # 🛑 إخفاء الشريط وتقليل المسافات العلوية + تكبير الأيقونات
 # ═══════════════════════════════════════════════════════════
@@ -97,7 +88,7 @@ st.markdown("""
 is_local_network = platform.system() == "Windows"
 
 NETWORK_PDF_PATH = r'\\CTRL-ROOM\ctsh\Daily_rep.pdf'
-LOCAL_IMAGE_PATH = 'Daily_rep.png'
+LOCAL_IMAGE_PATH = 'Daily_rep.png' # للاستخدام المحلي فقط
 LOCAL_CAMERA_PATH = 'live_camera.jpg'
 MAINJOB_PATH = 'mainjob.xlsx'
 
@@ -209,6 +200,7 @@ def convert_pdf_to_image():
                     mat = fitz.Matrix(3, 3)
                     pix = page.get_pixmap(matrix=mat, alpha=False)
                     
+                    # ✅ الحل الجذري: اسم فريد لكل صورة لمنع الكاش
                     unique_image_name = f"Daily_rep_{int(time.time())}.png"
                     pix.save(unique_image_name)
                     doc.close()
@@ -231,6 +223,7 @@ def convert_pdf_to_image():
             mat = fitz.Matrix(3, 3)
             pix = page.get_pixmap(matrix=mat, alpha=False)
             
+            # في المحلي نستخدم اسماً ثابتاً أو فريداً (الأفضل فريد أيضاً)
             unique_image_name = f"Daily_rep_{int(time.time())}.png"
             pix.save(unique_image_name)
             doc.close()
@@ -244,7 +237,7 @@ def convert_pdf_to_image():
             return False, f"❌ خطأ أثناء التحويل: {e}", None
 
 # ═══════════════════════════════════════════════════════════
-# 🌟 تعريف الأعمدة
+# 🌟 تعريف الأعمدة (البحث بالاسم أو بالرقم)
 # ═══════════════════════════════════════════════════════════
 DATE_COL_INDEX = 0
 DATE_COL = 'DATE_INTERNAL'
@@ -258,6 +251,9 @@ VALUE_COLS = {
     'COL_RES': {'label': 'RES. LEVEL AJD', 'color': '#FFFFFF', 'index': 24, 'name': 'RES. LEVEL'},
 }
 
+# ═══════════════════════════════════════════════════════════
+# 📅 ألوان السنوات للمقارنة السنوية (YoY)
+# ═══════════════════════════════════════════════════════════
 YEAR_COLORS = {
     2025: '#4A90D9',
     2026: '#AFFF00',
@@ -290,6 +286,7 @@ def load_tank_data(path, sheet_names):
             for key, meta in VALUE_COLS.items():
                 col_found = False
                 
+                # 1. البحث بالاسم في الصف الأول
                 if not raw.empty:
                     header_row = raw.iloc[0].astype(str).str.upper().str.strip()
                     matched_cols = [i for i, val in enumerate(header_row) if meta['name'].upper() in val]
@@ -297,6 +294,7 @@ def load_tank_data(path, sheet_names):
                         data[key] = pd.to_numeric(raw.iloc[:, matched_cols[0]], errors='coerce')
                         col_found = True
 
+                # 2. البحث بالرقم إذا لم يوجد بالاسم
                 if not col_found and raw.shape[1] > meta['index']:
                     data[key] = pd.to_numeric(raw.iloc[:, meta['index']], errors='coerce')
                     col_found = True
@@ -371,6 +369,7 @@ def plot_tank_data(df, chart_type='lines+markers', year_label=''):
         hovermode='x unified', barmode=barmode,
         legend=dict(orientation='h', yanchor='bottom', y=1.02, xanchor='center', x=0.5, bgcolor='rgba(11, 30, 63, 0.9)', bordercolor='#4A90D9', borderwidth=2, font=dict(size=14, color='#FFFFFF')),
         margin=dict(l=70, r=30, t=100, b=70), height=550, dragmode='pan',
+        
         modebar=dict(
             orientation='v',
             bgcolor='rgba(11, 30, 63, 0.7)',
@@ -558,122 +557,16 @@ def render_tank_stats(df):
 
             st.markdown("</div>", unsafe_allow_html=True)
 
-# ═══════════════════════════════════════════════════════════
-# ❓ صندوق المساعدة (HTML خالص)
-# ═══════════════════════════════════════════════════════════
-def show_help_dialog():
+col_title, col_btn = st.columns([3, 1])
+with col_title:
     st.markdown("""
-    <div style="
-        direction: rtl; text-align: right; font-family: Arial, sans-serif;
-        background: linear-gradient(135deg, #0B1E3F 0%, #163A6B 100%);
-        border: 2px solid #F9CA24; border-radius: 14px;
-        padding: 20px 25px; margin: 10px 0 20px 0;
-        box-shadow: 0 0 20px rgba(249, 202, 36, 0.35);
-        line-height: 1.9;
-    ">
-        <h3 style="color:#F9CA24; margin:0 0 15px 0; text-align:center;">
-            ❓ دليل استخدام الصفحة
-        </h3>
-
-        <h4 style="color:#F9CA24; margin:12px 0 4px 0;">📋 التقرير اليومي</h4>
-        <p style="color:#E8F4FD; font-size:15px; margin:0;">
-        يُجلب ملف <code style="color:#AFFF00;">Daily_rep.pdf</code> تلقائياً ويُحوَّل إلى صورة.
-        استخدم <b>🔍 حجم العرض</b> للتكبير، و<b>🔄 إعادة توليد</b> لجلب نسخة جديدة،
-        و<b>🖼️ تحميل PNG</b> لحفظ التقرير.
-        </p>
-
-        <h4 style="color:#F9CA24; margin:12px 0 4px 0;">📊 قراءات الخطوط</h4>
-        <p style="color:#E8F4FD; font-size:15px; margin:0;">
-        اختر <b>نوع الرسم</b> (خطي / أعمدة)، وحدّد <b>الفترة الزمنية</b> من التقويم.
-        فعّل <b>📊 إحصائيات</b> لعرض بطاقات آخر قراءة والمتوسط والأعلى والأدنى.
-        افتح <b>📋 جدول القراءات</b> لتحميل البيانات CSV أو Excel.
-        </p>
-
-        <h4 style="color:#F9CA24; margin:12px 0 4px 0;">📅 المقارنة السنوية (YoY)</h4>
-        <p style="color:#E8F4FD; font-size:15px; margin:0;">
-        اختر الخط لتظهر قراءاته عبر السنوات على محور واحد (يناير → ديسمبر)
-        بألوان مختلفة لكل سنة. الجدول أسفل الرسم يعرض الإحصائيات ونسبة التغير.
-        </p>
-
-        <h4 style="color:#F9CA24; margin:12px 0 4px 0;">📹 الكاميرا المباشرة</h4>
-        <p style="color:#E8F4FD; font-size:15px; margin:0;">
-        تُحدَّث الصورة تلقائياً (كل 10 ثوانٍ سحابياً / 20 ثانية محلياً).
-        متاحة لمستوى الصلاحية <b>1</b> فقط.
-        </p>
-
-        <h4 style="color:#F9CA24; margin:12px 0 4px 0;">💡 ألوان البطاقات</h4>
-        <p style="color:#E8F4FD; font-size:15px; margin:0;">
-        🟢 زيادة عن القراءة السابقة &nbsp;|&nbsp; 🔴 نقصان &nbsp;|&nbsp; ⚪ ثبات.
-        </p>
-
-        <p style="text-align:center; margin:15px 0 0 0;">
-            <a href="?" target="_self" style="
-                display: inline-block;
-                background: #FF6B6B;
-                color: #FFFFFF;
-                padding: 8px 25px;
-                border-radius: 8px;
-                text-decoration: none;
-                font-weight: bold;
-                font-size: 15px;
-                font-family: Arial;
-            ">✖ إغلاق الدليل</a>
-        </p>
-    </div>
-    """, unsafe_allow_html=True)
-
-# ═══════════════════════════════════════════════════════════
-# ❓ زر المساعدة — HTML خالص (لا يتأثر بـ CSS)
-# ═══════════════════════════════════════════════════════════
-st.markdown("""
-<div style="
-    direction: rtl;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 15px;
-    flex-wrap: wrap;
-">
-    <a href="?help=1" target="_self" style="
-        display: inline-block;
-        background: linear-gradient(135deg, #F9CA24, #FFA500);
-        color: #0B1E3F;
-        padding: 10px 22px;
-        border-radius: 10px;
-        text-decoration: none;
-        font-weight: bold;
-        font-size: 16px;
-        font-family: Arial;
-        border: 2px solid #FFFFFF;
-        box-shadow: 0 3px 10px rgba(249, 202, 36, 0.4);
-    ">
-        ❓ مساعدة
-    </a>
-    <h2 style='margin: 0; font-family: Arial; font-size: 24px; color: #1A5276;'>
+    <h2 style='margin: 0; padding-bottom: 5px; font-family: Arial; font-size: 24px; color: #1A5276;'>
         📋 التقرير اليومي + 📹 المباشر
     </h2>
-    <a href="app_main" target="_self" style="
-        display: inline-block;
-        background: linear-gradient(135deg, #4A90D9, #1E5A96);
-        color: #FFFFFF;
-        padding: 10px 22px;
-        border-radius: 10px;
-        text-decoration: none;
-        font-weight: bold;
-        font-size: 16px;
-        font-family: Arial;
-        border: 2px solid #FFFFFF;
-        box-shadow: 0 3px 10px rgba(74, 144, 217, 0.4);
-    ">
-        🏠 الرئيسية
-    </a>
-</div>
-""", unsafe_allow_html=True)
-
-# عرض صندوق المساعدة إذا تم الضغط على الزر
-if st.query_params.get("help") == "1":
-    show_help_dialog()
+    """, unsafe_allow_html=True)
+with col_btn:
+    if st.button("🏠 العودة للرئيسية", width="stretch", type="primary", key="back_top"):
+        st.switch_page("app_main.py")
 
 # ═══════════════════════════════════════════════════════════
 # 🎯 بناء التبويبات بناءً على الصلاحيات
@@ -715,16 +608,19 @@ with tab1:
 
     st.markdown("### 📋 التقرير اليومي - Daily_rep")
 
+    # المتغير الذي سيحمل مسار الصورة الفريد
     current_img_path = None
 
+    # 🔄 إجبار التطبيق على تحديث التقرير في كل مرة يتم فتح الصفحة
     if is_local_network:
         if not os.path.exists(LOCAL_IMAGE_PATH) or (os.path.exists(NETWORK_PDF_PATH) and os.path.getmtime(NETWORK_PDF_PATH) > os.path.getmtime(LOCAL_IMAGE_PATH)):
             with st.spinner('🔄 تم اكتشاف تحديث جديد، جاري التحديث...'):
                 ok, msg, img_path = convert_pdf_to_image()
                 if ok: current_img_path = img_path
         else:
-             current_img_path = LOCAL_IMAGE_PATH
+             current_img_path = LOCAL_IMAGE_PATH # في حال لم يتم التحديث نستخدم القديم
     else:
+        # في السحابة: نقوم بجلب أحدث نسخة دائماً
         with st.spinner('🔄 جاري جلب أحدث تقرير من السحابة...'):
             ok, msg, img_path = convert_pdf_to_image()
             if ok: current_img_path = img_path
@@ -905,6 +801,9 @@ with tab1:
                     except Exception as e:
                         st.info(f"ℹ️ تحميل Excel غير متاح الآن ({e}). استخدم CSV.")
 
+        # ═══════════════════════════════════════════════════════════
+        # 📅 المقارنة السنوية (Year-over-Year) — جديدة
+        # ═══════════════════════════════════════════════════════════
         st.markdown("---")
         st.markdown("## 📅 المقارنة السنوية (Year-over-Year)")
         st.caption("مقارنة قراءات نفس الخط عبر السنوات المختلفة على نفس المحور الزمني (يناير → ديسمبر).")
@@ -994,6 +893,7 @@ with tab1:
 if can_view_camera:
     with tab2:
         if is_local_network:
+            # 🏢 المحلي
             import cv2
             st_autorefresh(interval=20000, key="local_camera_refresh")
             if os.path.exists(LOCAL_CAMERA_PATH):
@@ -1001,6 +901,7 @@ if can_view_camera:
             else:
                 st.warning("⏳ لم يتم العثور على `live_camera.jpg` بعد.")
         else:
+            # ☁️ السحابة (الحل الجذري لتجاوز الكاش)
             st_autorefresh(interval=10000, key="camera_refresh")
             st.markdown("<h3 style='text-align: center;'>📹 الكاميرا المباشرة (سحابي)</h3>", unsafe_allow_html=True)
             
@@ -1032,3 +933,7 @@ if can_view_camera:
 
 st.markdown("---")
 st.markdown("## 📊 الفاقد فى كميات المياه بخزان اجدابيا= الداخل للخزان - (الخارج من الخزان + الزيادة فى المخزون +البخر)")
+col1, col2, col3 = st.columns([1, 2, 1])
+with col3:
+    if st.button("🏠 العودة للرئيسية", width="stretch", type="primary", key="back_bottom"):
+        st.switch_page("app_main.py")
