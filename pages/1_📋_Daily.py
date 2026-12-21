@@ -1,6 +1,7 @@
 """
 الصفحة 1: التقرير اليومي + الكاميرات + قراءات الخطوط (نسخة ذكية مع الصلاحيات)
 + المقارنة السنوية (Year-over-Year)
++ زر المساعدة (دليل الاستخدام)
 """
 import sys
 import os
@@ -88,7 +89,7 @@ st.markdown("""
 is_local_network = platform.system() == "Windows"
 
 NETWORK_PDF_PATH = r'\\CTRL-ROOM\ctsh\Daily_rep.pdf'
-LOCAL_IMAGE_PATH = 'Daily_rep.png' # للاستخدام المحلي فقط
+LOCAL_IMAGE_PATH = 'Daily_rep.png'
 LOCAL_CAMERA_PATH = 'live_camera.jpg'
 MAINJOB_PATH = 'mainjob.xlsx'
 
@@ -235,7 +236,7 @@ def convert_pdf_to_image():
             return False, f"❌ خطأ أثناء التحويل: {e}", None
 
 # ═══════════════════════════════════════════════════════════
-# 🌟 تعريف الأعمدة (البحث بالاسم أو بالرقم)
+# 🌟 تعريف الأعمدة
 # ═══════════════════════════════════════════════════════════
 DATE_COL_INDEX = 0
 DATE_COL = 'DATE_INTERNAL'
@@ -249,9 +250,6 @@ VALUE_COLS = {
     'COL_RES': {'label': 'RES. LEVEL AJD', 'color': '#FFFFFF', 'index': 24, 'name': 'RES. LEVEL'},
 }
 
-# ═══════════════════════════════════════════════════════════
-# 📅 ألوان السنوات للمقارنة السنوية (YoY)
-# ═══════════════════════════════════════════════════════════
 YEAR_COLORS = {
     2025: '#4A90D9',
     2026: '#AFFF00',
@@ -365,7 +363,6 @@ def plot_tank_data(df, chart_type='lines+markers', year_label=''):
         hovermode='x unified', barmode=barmode,
         legend=dict(orientation='h', yanchor='bottom', y=1.02, xanchor='center', x=0.5, bgcolor='rgba(11, 30, 63, 0.9)', bordercolor='#4A90D9', borderwidth=2, font=dict(size=14, color='#FFFFFF')),
         margin=dict(l=70, r=30, t=100, b=70), height=550, dragmode='pan',
-        
         modebar=dict(
             orientation='v',
             bgcolor='rgba(11, 30, 63, 0.7)',
@@ -554,51 +551,59 @@ def render_tank_stats(df):
             st.markdown("</div>", unsafe_allow_html=True)
 
 # ═══════════════════════════════════════════════════════════
-# ❓ دالة عرض نافذة المساعدة
+# ❓ دالة عرض صندوق المساعدة (HTML بارز)
 # ═══════════════════════════════════════════════════════════
 def show_help_dialog():
-    with st.expander("❓ دليل استخدام الصفحة", expanded=True):
-        st.markdown("""
-        <div style="direction: rtl; text-align: right; font-family: Arial, sans-serif; line-height: 1.8;">
+    st.markdown("""
+    <div style="
+        direction: rtl; text-align: right; font-family: Arial, sans-serif;
+        background: linear-gradient(135deg, #0B1E3F 0%, #163A6B 100%);
+        border: 2px solid #F9CA24; border-radius: 14px;
+        padding: 20px 25px; margin: 10px 0 20px 0;
+        box-shadow: 0 0 20px rgba(249, 202, 36, 0.35);
+        line-height: 1.9;
+    ">
+        <h3 style="color:#F9CA24; margin:0 0 15px 0; text-align:center;">
+            ❓ دليل استخدام الصفحة
+        </h3>
 
-        <h4 style="color:#F9CA24; margin-bottom:5px;">📋 التقرير اليومي</h4>
-        <p style="color:#E8F4FD; font-size:15px; margin-top:0;">
-        يُجلب ملف <code>Daily_rep.pdf</code> تلقائياً ويُحوَّل إلى صورة.
+        <h4 style="color:#F9CA24; margin:12px 0 4px 0;">📋 التقرير اليومي</h4>
+        <p style="color:#E8F4FD; font-size:15px; margin:0;">
+        يُجلب ملف <code style="color:#AFFF00;">Daily_rep.pdf</code> تلقائياً ويُحوَّل إلى صورة.
         استخدم <b>🔍 حجم العرض</b> للتكبير، و<b>🔄 إعادة توليد</b> لجلب نسخة جديدة،
         و<b>🖼️ تحميل PNG</b> لحفظ التقرير.
         </p>
 
-        <h4 style="color:#F9CA24; margin-bottom:5px;">📊 قراءات الخطوط</h4>
-        <p style="color:#E8F4FD; font-size:15px; margin-top:0;">
+        <h4 style="color:#F9CA24; margin:12px 0 4px 0;">📊 قراءات الخطوط</h4>
+        <p style="color:#E8F4FD; font-size:15px; margin:0;">
         اختر <b>نوع الرسم</b> (خطي / أعمدة)، وحدّد <b>الفترة الزمنية</b> من التقويم.
         فعّل <b>📊 إحصائيات</b> لعرض بطاقات آخر قراءة والمتوسط والأعلى والأدنى.
         افتح <b>📋 جدول القراءات</b> لتحميل البيانات CSV أو Excel.
         </p>
 
-        <h4 style="color:#F9CA24; margin-bottom:5px;">📅 المقارنة السنوية (YoY)</h4>
-        <p style="color:#E8F4FD; font-size:15px; margin-top:0;">
+        <h4 style="color:#F9CA24; margin:12px 0 4px 0;">📅 المقارنة السنوية (YoY)</h4>
+        <p style="color:#E8F4FD; font-size:15px; margin:0;">
         اختر الخط لتظهر قراءاته عبر السنوات على محور واحد (يناير → ديسمبر)
         بألوان مختلفة لكل سنة. الجدول أسفل الرسم يعرض الإحصائيات ونسبة التغير.
         </p>
 
-        <h4 style="color:#F9CA24; margin-bottom:5px;">📹 الكاميرا المباشرة</h4>
-        <p style="color:#E8F4FD; font-size:15px; margin-top:0;">
+        <h4 style="color:#F9CA24; margin:12px 0 4px 0;">📹 الكاميرا المباشرة</h4>
+        <p style="color:#E8F4FD; font-size:15px; margin:0;">
         تُحدَّث الصورة تلقائياً (كل 10 ثوانٍ سحابياً / 20 ثانية محلياً).
         متاحة لمستوى الصلاحية <b>1</b> فقط.
         </p>
 
-        <h4 style="color:#F9CA24; margin-bottom:5px;">💡 ألوان البطاقات</h4>
-        <p style="color:#E8F4FD; font-size:15px; margin-top:0;">
+        <h4 style="color:#F9CA24; margin:12px 0 4px 0;">💡 ألوان البطاقات</h4>
+        <p style="color:#E8F4FD; font-size:15px; margin:0;">
         🟢 زيادة عن القراءة السابقة &nbsp;|&nbsp; 🔴 نقصان &nbsp;|&nbsp; ⚪ ثبات.
         </p>
-
-        </div>
-        """, unsafe_allow_html=True)
+    </div>
+    """, unsafe_allow_html=True)
 
 # ═══════════════════════════════════════════════════════════
 # 🎯 رأس الصفحة + زر المساعدة + زر العودة
 # ═══════════════════════════════════════════════════════════
-col_title, col_help, col_btn = st.columns([3, 0.7, 1])
+col_title, col_help, col_btn = st.columns([3, 1, 1])
 with col_title:
     st.markdown("""
     <h2 style='margin: 0; padding-bottom: 5px; font-family: Arial; font-size: 24px; color: #1A5276;'>
@@ -606,13 +611,14 @@ with col_title:
     </h2>
     """, unsafe_allow_html=True)
 with col_help:
-    if st.button("❓ مساعدة", width="stretch", key="help_top"):
+    if st.button("❓ مساعدة", width="stretch", key="help_top", help="اضغط لعرض دليل استخدام الصفحة"):
         st.session_state.show_help = not st.session_state.get("show_help", False)
+        st.rerun()
 with col_btn:
     if st.button("🏠 العودة للرئيسية", width="stretch", type="primary", key="back_top"):
         st.switch_page("app_main.py")
 
-# عرض نافذة المساعدة عند الضغط
+# عرض صندوق المساعدة عند الضغط
 if st.session_state.get("show_help", False):
     show_help_dialog()
 
@@ -981,6 +987,7 @@ col1, col2, col3 = st.columns([1, 1, 1])
 with col2:
     if st.button("❓ مساعدة", width="stretch", key="help_bottom"):
         st.session_state.show_help = not st.session_state.get("show_help", False)
+        st.rerun()
 with col3:
     if st.button("🏠 العودة للرئيسية", width="stretch", type="primary", key="back_bottom"):
         st.switch_page("app_main.py")
