@@ -200,7 +200,6 @@ def convert_pdf_to_image():
                     mat = fitz.Matrix(3, 3)
                     pix = page.get_pixmap(matrix=mat, alpha=False)
                     
-                    # ✅ الحل الجذري: اسم فريد لكل صورة لمنع الكاش
                     unique_image_name = f"Daily_rep_{int(time.time())}.png"
                     pix.save(unique_image_name)
                     doc.close()
@@ -223,7 +222,6 @@ def convert_pdf_to_image():
             mat = fitz.Matrix(3, 3)
             pix = page.get_pixmap(matrix=mat, alpha=False)
             
-            # في المحلي نستخدم اسماً ثابتاً أو فريداً (الأفضل فريد أيضاً)
             unique_image_name = f"Daily_rep_{int(time.time())}.png"
             pix.save(unique_image_name)
             doc.close()
@@ -286,7 +284,6 @@ def load_tank_data(path, sheet_names):
             for key, meta in VALUE_COLS.items():
                 col_found = False
                 
-                # 1. البحث بالاسم في الصف الأول
                 if not raw.empty:
                     header_row = raw.iloc[0].astype(str).str.upper().str.strip()
                     matched_cols = [i for i, val in enumerate(header_row) if meta['name'].upper() in val]
@@ -294,7 +291,6 @@ def load_tank_data(path, sheet_names):
                         data[key] = pd.to_numeric(raw.iloc[:, matched_cols[0]], errors='coerce')
                         col_found = True
 
-                # 2. البحث بالرقم إذا لم يوجد بالاسم
                 if not col_found and raw.shape[1] > meta['index']:
                     data[key] = pd.to_numeric(raw.iloc[:, meta['index']], errors='coerce')
                     col_found = True
@@ -557,16 +553,68 @@ def render_tank_stats(df):
 
             st.markdown("</div>", unsafe_allow_html=True)
 
-col_title, col_btn = st.columns([3, 1])
+# ═══════════════════════════════════════════════════════════
+# ❓ دالة عرض نافذة المساعدة
+# ═══════════════════════════════════════════════════════════
+def show_help_dialog():
+    with st.expander("❓ دليل استخدام الصفحة", expanded=True):
+        st.markdown("""
+        <div style="direction: rtl; text-align: right; font-family: Arial, sans-serif; line-height: 1.8;">
+
+        <h4 style="color:#F9CA24; margin-bottom:5px;">📋 التقرير اليومي</h4>
+        <p style="color:#E8F4FD; font-size:15px; margin-top:0;">
+        يُجلب ملف <code>Daily_rep.pdf</code> تلقائياً ويُحوَّل إلى صورة.
+        استخدم <b>🔍 حجم العرض</b> للتكبير، و<b>🔄 إعادة توليد</b> لجلب نسخة جديدة،
+        و<b>🖼️ تحميل PNG</b> لحفظ التقرير.
+        </p>
+
+        <h4 style="color:#F9CA24; margin-bottom:5px;">📊 قراءات الخطوط</h4>
+        <p style="color:#E8F4FD; font-size:15px; margin-top:0;">
+        اختر <b>نوع الرسم</b> (خطي / أعمدة)، وحدّد <b>الفترة الزمنية</b> من التقويم.
+        فعّل <b>📊 إحصائيات</b> لعرض بطاقات آخر قراءة والمتوسط والأعلى والأدنى.
+        افتح <b>📋 جدول القراءات</b> لتحميل البيانات CSV أو Excel.
+        </p>
+
+        <h4 style="color:#F9CA24; margin-bottom:5px;">📅 المقارنة السنوية (YoY)</h4>
+        <p style="color:#E8F4FD; font-size:15px; margin-top:0;">
+        اختر الخط لتظهر قراءاته عبر السنوات على محور واحد (يناير → ديسمبر)
+        بألوان مختلفة لكل سنة. الجدول أسفل الرسم يعرض الإحصائيات ونسبة التغير.
+        </p>
+
+        <h4 style="color:#F9CA24; margin-bottom:5px;">📹 الكاميرا المباشرة</h4>
+        <p style="color:#E8F4FD; font-size:15px; margin-top:0;">
+        تُحدَّث الصورة تلقائياً (كل 10 ثوانٍ سحابياً / 20 ثانية محلياً).
+        متاحة لمستوى الصلاحية <b>1</b> فقط.
+        </p>
+
+        <h4 style="color:#F9CA24; margin-bottom:5px;">💡 ألوان البطاقات</h4>
+        <p style="color:#E8F4FD; font-size:15px; margin-top:0;">
+        🟢 زيادة عن القراءة السابقة &nbsp;|&nbsp; 🔴 نقصان &nbsp;|&nbsp; ⚪ ثبات.
+        </p>
+
+        </div>
+        """, unsafe_allow_html=True)
+
+# ═══════════════════════════════════════════════════════════
+# 🎯 رأس الصفحة + زر المساعدة + زر العودة
+# ═══════════════════════════════════════════════════════════
+col_title, col_help, col_btn = st.columns([3, 0.7, 1])
 with col_title:
     st.markdown("""
     <h2 style='margin: 0; padding-bottom: 5px; font-family: Arial; font-size: 24px; color: #1A5276;'>
         📋 التقرير اليومي + 📹 المباشر
     </h2>
     """, unsafe_allow_html=True)
+with col_help:
+    if st.button("❓ مساعدة", width="stretch", key="help_top"):
+        st.session_state.show_help = not st.session_state.get("show_help", False)
 with col_btn:
     if st.button("🏠 العودة للرئيسية", width="stretch", type="primary", key="back_top"):
         st.switch_page("app_main.py")
+
+# عرض نافذة المساعدة عند الضغط
+if st.session_state.get("show_help", False):
+    show_help_dialog()
 
 # ═══════════════════════════════════════════════════════════
 # 🎯 بناء التبويبات بناءً على الصلاحيات
@@ -608,19 +656,16 @@ with tab1:
 
     st.markdown("### 📋 التقرير اليومي - Daily_rep")
 
-    # المتغير الذي سيحمل مسار الصورة الفريد
     current_img_path = None
 
-    # 🔄 إجبار التطبيق على تحديث التقرير في كل مرة يتم فتح الصفحة
     if is_local_network:
         if not os.path.exists(LOCAL_IMAGE_PATH) or (os.path.exists(NETWORK_PDF_PATH) and os.path.getmtime(NETWORK_PDF_PATH) > os.path.getmtime(LOCAL_IMAGE_PATH)):
             with st.spinner('🔄 تم اكتشاف تحديث جديد، جاري التحديث...'):
                 ok, msg, img_path = convert_pdf_to_image()
                 if ok: current_img_path = img_path
         else:
-             current_img_path = LOCAL_IMAGE_PATH # في حال لم يتم التحديث نستخدم القديم
+             current_img_path = LOCAL_IMAGE_PATH
     else:
-        # في السحابة: نقوم بجلب أحدث نسخة دائماً
         with st.spinner('🔄 جاري جلب أحدث تقرير من السحابة...'):
             ok, msg, img_path = convert_pdf_to_image()
             if ok: current_img_path = img_path
@@ -801,9 +846,6 @@ with tab1:
                     except Exception as e:
                         st.info(f"ℹ️ تحميل Excel غير متاح الآن ({e}). استخدم CSV.")
 
-        # ═══════════════════════════════════════════════════════════
-        # 📅 المقارنة السنوية (Year-over-Year) — جديدة
-        # ═══════════════════════════════════════════════════════════
         st.markdown("---")
         st.markdown("## 📅 المقارنة السنوية (Year-over-Year)")
         st.caption("مقارنة قراءات نفس الخط عبر السنوات المختلفة على نفس المحور الزمني (يناير → ديسمبر).")
@@ -893,7 +935,6 @@ with tab1:
 if can_view_camera:
     with tab2:
         if is_local_network:
-            # 🏢 المحلي
             import cv2
             st_autorefresh(interval=20000, key="local_camera_refresh")
             if os.path.exists(LOCAL_CAMERA_PATH):
@@ -901,7 +942,6 @@ if can_view_camera:
             else:
                 st.warning("⏳ لم يتم العثور على `live_camera.jpg` بعد.")
         else:
-            # ☁️ السحابة (الحل الجذري لتجاوز الكاش)
             st_autorefresh(interval=10000, key="camera_refresh")
             st.markdown("<h3 style='text-align: center;'>📹 الكاميرا المباشرة (سحابي)</h3>", unsafe_allow_html=True)
             
@@ -933,7 +973,14 @@ if can_view_camera:
 
 st.markdown("---")
 st.markdown("## 📊 الفاقد فى كميات المياه بخزان اجدابيا= الداخل للخزان - (الخارج من الخزان + الزيادة فى المخزون +البخر)")
-col1, col2, col3 = st.columns([1, 2, 1])
+
+# ═══════════════════════════════════════════════════════════
+# 🏠 أزرار أسفل الصفحة (مساعدة + عودة)
+# ═══════════════════════════════════════════════════════════
+col1, col2, col3 = st.columns([1, 1, 1])
+with col2:
+    if st.button("❓ مساعدة", width="stretch", key="help_bottom"):
+        st.session_state.show_help = not st.session_state.get("show_help", False)
 with col3:
     if st.button("🏠 العودة للرئيسية", width="stretch", type="primary", key="back_bottom"):
         st.switch_page("app_main.py")
