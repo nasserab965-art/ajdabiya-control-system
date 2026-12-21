@@ -1,7 +1,7 @@
 """
 الصفحة 1: التقرير اليومي + الكاميرات + قراءات الخطوط (نسخة ذكية مع الصلاحيات)
 + المقارنة السنوية (Year-over-Year)
-+ زر المساعدة (دليل الاستخدام)
++ زر المساعدة (HTML خالص — لا يتأثر بـ CSS)
 """
 import sys
 import os
@@ -551,7 +551,7 @@ def render_tank_stats(df):
             st.markdown("</div>", unsafe_allow_html=True)
 
 # ═══════════════════════════════════════════════════════════
-# ❓ دالة عرض صندوق المساعدة (HTML بارز)
+# ❓ صندوق المساعدة (HTML خالص)
 # ═══════════════════════════════════════════════════════════
 def show_help_dialog():
     st.markdown("""
@@ -597,32 +597,74 @@ def show_help_dialog():
         <p style="color:#E8F4FD; font-size:15px; margin:0;">
         🟢 زيادة عن القراءة السابقة &nbsp;|&nbsp; 🔴 نقصان &nbsp;|&nbsp; ⚪ ثبات.
         </p>
+
+        <p style="text-align:center; margin:15px 0 0 0;">
+            <a href="?" target="_self" style="
+                display: inline-block;
+                background: #FF6B6B;
+                color: #FFFFFF;
+                padding: 8px 25px;
+                border-radius: 8px;
+                text-decoration: none;
+                font-weight: bold;
+                font-size: 15px;
+                font-family: Arial;
+            ">✖ إغلاق الدليل</a>
+        </p>
     </div>
     """, unsafe_allow_html=True)
 
 # ═══════════════════════════════════════════════════════════
-# ❓ زر المساعدة — أعلى الصفحة (مضمون 100%)
+# ❓ زر المساعدة — HTML خالص (لا يتأثر بـ CSS)
 # ═══════════════════════════════════════════════════════════
-top_col1, top_col2, top_col3 = st.columns([1, 4, 1])
-
-with top_col1:
-    if st.button("❓ مساعدة", key="help_top_btn", use_container_width=True):
-        st.session_state.show_help = not st.session_state.get("show_help", False)
-        st.rerun()
-
-with top_col2:
-    st.markdown("""
-    <h2 style='margin: 0; padding: 5px 0; font-family: Arial; font-size: 24px; color: #1A5276; text-align: center;'>
+st.markdown("""
+<div style="
+    direction: rtl;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 15px;
+    flex-wrap: wrap;
+">
+    <a href="?help=1" target="_self" style="
+        display: inline-block;
+        background: linear-gradient(135deg, #F9CA24, #FFA500);
+        color: #0B1E3F;
+        padding: 10px 22px;
+        border-radius: 10px;
+        text-decoration: none;
+        font-weight: bold;
+        font-size: 16px;
+        font-family: Arial;
+        border: 2px solid #FFFFFF;
+        box-shadow: 0 3px 10px rgba(249, 202, 36, 0.4);
+    ">
+        ❓ مساعدة
+    </a>
+    <h2 style='margin: 0; font-family: Arial; font-size: 24px; color: #1A5276;'>
         📋 التقرير اليومي + 📹 المباشر
     </h2>
-    """, unsafe_allow_html=True)
+    <a href="app_main" target="_self" style="
+        display: inline-block;
+        background: linear-gradient(135deg, #4A90D9, #1E5A96);
+        color: #FFFFFF;
+        padding: 10px 22px;
+        border-radius: 10px;
+        text-decoration: none;
+        font-weight: bold;
+        font-size: 16px;
+        font-family: Arial;
+        border: 2px solid #FFFFFF;
+        box-shadow: 0 3px 10px rgba(74, 144, 217, 0.4);
+    ">
+        🏠 الرئيسية
+    </a>
+</div>
+""", unsafe_allow_html=True)
 
-with top_col3:
-    if st.button("🏠 الرئيسية", key="back_top_btn", use_container_width=True, type="primary"):
-        st.switch_page("app_main.py")
-
-# عرض صندوق المساعدة عند الضغط
-if st.session_state.get("show_help", False):
+# عرض صندوق المساعدة إذا تم الضغط على الزر
+if st.query_params.get("help") == "1":
     show_help_dialog()
 
 # ═══════════════════════════════════════════════════════════
@@ -982,15 +1024,3 @@ if can_view_camera:
 
 st.markdown("---")
 st.markdown("## 📊 الفاقد فى كميات المياه بخزان اجدابيا= الداخل للخزان - (الخارج من الخزان + الزيادة فى المخزون +البخر)")
-
-# ═══════════════════════════════════════════════════════════
-# 🏠 أزرار أسفل الصفحة (مساعدة + عودة)
-# ═══════════════════════════════════════════════════════════
-col1, col2, col3 = st.columns([1, 1, 1])
-with col2:
-    if st.button("❓ مساعدة", width="stretch", key="help_bottom"):
-        st.session_state.show_help = not st.session_state.get("show_help", False)
-        st.rerun()
-with col3:
-    if st.button("🏠 العودة للرئيسية", width="stretch", type="primary", key="back_bottom"):
-        st.switch_page("app_main.py")
