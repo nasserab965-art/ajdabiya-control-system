@@ -557,7 +557,90 @@ def render_tank_stats(df):
 
             st.markdown("</div>", unsafe_allow_html=True)
 
-col_title, col_btn = st.columns([3, 1])
+# ═══════════════════════════════════════════════════════════
+# ❓ دالة نافذة المساعدة (دليل الاستخدام)
+# ═══════════════════════════════════════════════════════════
+def show_help_content():
+    """محتوى دليل الاستخدام (يُستخدم داخل نافذة أو expander)"""
+    st.markdown("""
+    <div style="direction: rtl; text-align: right; font-family: Arial, sans-serif; line-height: 1.9;">
+    
+    <h3 style="color: #F9CA24; border-bottom: 2px solid #4A90D9; padding-bottom: 8px;">
+        📋 التقرير اليومي
+    </h3>
+    <ul style="color: #E8F4FD; font-size: 16px;">
+        <li>يتم جلب التقرير تلقائياً من ملف <code>Daily_rep.pdf</code> وتحويله إلى صورة.</li>
+        <li>استخدم زر <b>🔄 إعادة توليد التقرير</b> لتحديث الصورة يدوياً.</li>
+        <li>استخدم شريط <b>🔍 حجم العرض</b> لتكبير/تصغير الصورة.</li>
+        <li>يمكنك تحميل الصورة بصيغة PNG عبر زر <b>🖼️ تحميل الصورة</b>.</li>
+    </ul>
+    
+    <h3 style="color: #F9CA24; border-bottom: 2px solid #4A90D9; padding-bottom: 8px; margin-top: 25px;">
+        📊 قراءات الخطوط
+    </h3>
+    <ul style="color: #E8F4FD; font-size: 16px;">
+        <li><b>🎨 نوع الرسم:</b> اختر بين خطي، خط فقط، أو أعمدة.</li>
+        <li><b>📅 الفترة:</b> حدد نطاق التاريخ المطلوب عرضه.</li>
+        <li><b>📊 إحصائيات:</b> فعّل/عطّل عرض بطاقات الإحصائيات السريعة.</li>
+        <li><b>📋 جدول القراءات:</b> افتح القائمة لعرض الجدول وتحميله CSV/Excel.</li>
+    </ul>
+    
+    <h3 style="color: #F9CA24; border-bottom: 2px solid #4A90D9; padding-bottom: 8px; margin-top: 25px;">
+        📅 المقارنة السنوية (YoY)
+    </h3>
+    <ul style="color: #E8F4FD; font-size: 16px;">
+        <li>اختر الخط من القائمة المنسدلة <b>🛢️ اختر الخط</b>.</li>
+        <li>اختر نوع الرسم (خطي / أعمدة).</li>
+        <li>يقارن القراءات عبر السنوات على نفس المحور الزمني (يناير → ديسمبر).</li>
+        <li>يمكنك تحميل جدول الملخص السنوي بصيغة CSV.</li>
+    </ul>
+    
+    <h3 style="color: #F9CA24; border-bottom: 2px solid #4A90D9; padding-bottom: 8px; margin-top: 25px;">
+        📹 الكاميرا المباشرة
+    </h3>
+    <ul style="color: #E8F4FD; font-size: 16px;">
+        <li>تظهر فقط للمستخدمين بصلاحية <b>مستوى 1</b>.</li>
+        <li>يتم تحديث الصورة تلقائياً كل 10-20 ثانية.</li>
+        <li>في السحابة يتم جلب الصورة من GitHub.</li>
+    </ul>
+    
+    <h3 style="color: #F9CA24; border-bottom: 2px solid #4A90D9; padding-bottom: 8px; margin-top: 25px;">
+        💡 نصائح عامة
+    </h3>
+    <ul style="color: #E8F4FD; font-size: 16px;">
+        <li>استخدم <b>🖱️ عجلة الماوس</b> للتكبير/التصغير على الرسوم البيانية.</li>
+        <li>اسحب الرسم البياني <b>بالماوس</b> للتنقل أفقياً.</li>
+        <li>زر <b>📷</b> في شريط الأدوات يحفظ الرسم كصورة PNG.</li>
+        <li>بعض الأزرار تتطلب صلاحيات معينة حسب مستوى حسابك.</li>
+    </ul>
+    
+    </div>
+    """, unsafe_allow_html=True)
+
+
+def show_help_modal():
+    """عرض نافذة المساعدة (يدعم st.dialog إن وُجد، وإلا يستخدم expander)"""
+    if hasattr(st, "dialog"):
+        @st.dialog("❓ دليل استخدام الصفحة", width="large")
+        def _help_dialog():
+            show_help_content()
+            if st.button("✅ فهمت، إغلاق", use_container_width=True, type="primary", key="help_close_btn"):
+                st.session_state.show_help_modal = False
+                st.rerun()
+        _help_dialog()
+    else:
+        # بديل للإصدارات القديمة من Streamlit
+        with st.expander("❓ دليل استخدام الصفحة", expanded=True):
+            show_help_content()
+            if st.button("✅ فهمت، إغلاق", use_container_width=True, type="primary", key="help_close_btn"):
+                st.session_state.show_help_modal = False
+                st.rerun()
+
+
+# ═══════════════════════════════════════════════════════════
+# 🎯 العنوان + الأزرار العلوية (عودة + مساعدة)
+# ═══════════════════════════════════════════════════════════
+col_title, col_btn, col_help = st.columns([3, 1, 1])
 with col_title:
     st.markdown("""
     <h2 style='margin: 0; padding-bottom: 5px; font-family: Arial; font-size: 24px; color: #1A5276;'>
@@ -567,6 +650,13 @@ with col_title:
 with col_btn:
     if st.button("🏠 العودة للرئيسية", width="stretch", type="primary", key="back_top"):
         st.switch_page("app_main.py")
+with col_help:
+    if st.button("❓ مساعدة", width="stretch", type="secondary", key="help_top"):
+        st.session_state.show_help_modal = True
+
+# عرض نافذة المساعدة إن طُلبت
+if st.session_state.get("show_help_modal", False):
+    show_help_modal()
 
 # ═══════════════════════════════════════════════════════════
 # 🎯 بناء التبويبات بناءً على الصلاحيات
