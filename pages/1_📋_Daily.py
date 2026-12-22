@@ -1,16 +1,17 @@
 """
 الصفحة 1: التقرير اليومي + الكاميرات + قراءات الخطوط (نسخة ذكية مع الصلاحيات)
 + المقارنة السنوية (Year-over-Year)
++ نافذة مساعدة مخصصة (Overlay) بدون ومضات
 """
 import sys
-import os 
+import os
 import platform
 import time
 import base64
 from datetime import datetime, date, timedelta
 from io import BytesIO
 import streamlit as st
- 
+
 # ═══════════════════════════════════════════════════════════
 # 🛡️ حماية الصفحة والتحقق من الصلاحيات
 # ═══════════════════════════════════════════════════════════
@@ -61,26 +62,156 @@ st.markdown("""
         top: 15px !important;
         right: 15px !important;
     }
-    
+
     .modebar-btn {
         padding: 10px !important;
         margin: 4px 2px !important;
     }
-    
+
     .modebar-btn svg {
         width: 24px !important;
         height: 24px !important;
         transform: scale(1.3) !important;
     }
-    
+
     .modebar-group {
         padding: 5px !important;
         margin-bottom: 12px !important;
     }
-    
+
     .modebar {
         padding: 8px !important;
         border-radius: 8px !important;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       ❓ نافذة المساعدة المخصصة (Overlay) - تنسيقات CSS
+       ═══════════════════════════════════════════════════════════ */
+    .help-overlay-bg {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.65);
+        z-index: 999999;
+        justify-content: center;
+        align-items: center;
+        padding: 20px;
+    }
+    .help-overlay-bg.open { display: flex; }
+
+    .help-overlay-box {
+        background: linear-gradient(135deg, #0B1E3F 0%, #163A6B 100%);
+        border: 2px solid #4A90D9;
+        border-radius: 18px;
+        max-width: 850px;
+        width: 100%;
+        max-height: 85vh;
+        overflow-y: auto;
+        padding: 30px 35px;
+        direction: rtl;
+        text-align: right;
+        font-family: Arial, sans-serif;
+        box-shadow: 0 0 60px rgba(74, 144, 217, 0.5);
+        position: relative;
+        color: #E8F4FD;
+    }
+
+    .help-overlay-box h2 {
+        color: #F9CA24;
+        font-size: 26px;
+        margin: 0 0 20px 0;
+        border-bottom: 2px solid #4A90D9;
+        padding-bottom: 12px;
+    }
+    .help-overlay-box h3 {
+        color: #F9CA24;
+        font-size: 19px;
+        margin: 22px 0 8px 0;
+        border-bottom: 1px solid #4A90D9;
+        padding-bottom: 6px;
+    }
+    .help-overlay-box ul {
+        list-style: none;
+        padding-right: 0;
+        margin: 8px 0;
+    }
+    .help-overlay-box ul li {
+        color: #E8F4FD;
+        font-size: 16px;
+        line-height: 2;
+        padding-right: 22px;
+        position: relative;
+    }
+    .help-overlay-box ul li::before {
+        content: "•";
+        color: #F9CA24;
+        font-weight: bold;
+        position: absolute;
+        right: 0;
+        font-size: 20px;
+    }
+    .help-overlay-box b, .help-overlay-box strong { color: #AFFF00; }
+    .help-overlay-box code {
+        color: #AFFF00;
+        background: rgba(0, 0, 0, 0.4);
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-size: 14px;
+    }
+
+    .help-close-btn {
+        position: absolute;
+        top: 15px;
+        left: 20px;
+        background: #FF6B6B;
+        color: #FFFFFF;
+        border: none;
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        font-size: 20px;
+        font-weight: bold;
+        cursor: pointer;
+        box-shadow: 0 4px 12px rgba(255, 107, 107, 0.5);
+        transition: transform 0.2s;
+    }
+    .help-close-btn:hover { transform: scale(1.15); }
+
+    .help-footer-btn {
+        display: block;
+        margin: 25px auto 0 auto;
+        padding: 12px 40px;
+        background: linear-gradient(135deg, #AFFF00 0%, #4A90D9 100%);
+        color: #0B1E3F;
+        font-weight: bold;
+        font-size: 16px;
+        border: none;
+        border-radius: 10px;
+        cursor: pointer;
+        box-shadow: 0 4px 15px rgba(175, 255, 0, 0.4);
+        transition: transform 0.2s;
+    }
+    .help-footer-btn:hover { transform: scale(1.05); }
+
+    /* زر المساعدة في الشريط العلوي */
+    .help-top-btn {
+        cursor: pointer;
+        background: #FFFFFF;
+        border: 2px solid #4A90D9;
+        border-radius: 8px;
+        text-align: center;
+        padding: 12px;
+        font-weight: bold;
+        color: #1A5276;
+        font-family: Arial, sans-serif;
+        box-shadow: 0 2px 8px rgba(74, 144, 217, 0.25);
+        transition: all 0.2s;
+        user-select: none;
+    }
+    .help-top-btn:hover {
+        background: #4A90D9;
+        color: #FFFFFF;
+        transform: scale(1.03);
     }
 </style>
 """, unsafe_allow_html=True)
@@ -88,7 +219,7 @@ st.markdown("""
 is_local_network = platform.system() == "Windows"
 
 NETWORK_PDF_PATH = r'\\CTRL-ROOM\ctsh\Daily_rep.pdf'
-LOCAL_IMAGE_PATH = 'Daily_rep.png' # للاستخدام المحلي فقط
+LOCAL_IMAGE_PATH = 'Daily_rep.png'  # للاستخدام المحلي فقط
 LOCAL_CAMERA_PATH = 'live_camera.jpg'
 MAINJOB_PATH = 'mainjob.xlsx'
 
@@ -125,7 +256,7 @@ def add_timestamp_to_image(image_path):
         x, y = 12, 12
         try:
             bbox = draw.textbbox((x, y), ts)
-            draw.rectangle([bbox[0]-4, bbox[1]-4, bbox[2]+4, bbox[3]+4], fill=(255,255,255))
+            draw.rectangle([bbox[0]-4, bbox[1]-4, bbox[2]+4, bbox[3]+4], fill=(255, 255, 255))
         except Exception:
             pass
         draw.text((x, y), ts, fill=(200, 0, 0))
@@ -136,7 +267,7 @@ def add_timestamp_to_image(image_path):
 def add_watermark_to_image(image_path, text="غرفة تحكم اجدابيا"):
     try:
         img = Image.open(image_path).convert("RGBA")
-        overlay = Image.new("RGBA", img.size, (0,0,0,0))
+        overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
         draw = ImageDraw.Draw(overlay)
         font_size = max(14, img.width // 60)
         font = None
@@ -149,16 +280,16 @@ def add_watermark_to_image(image_path, text="غرفة تحكم اجدابيا"):
         if font is None:
             font = ImageFont.load_default()
         try:
-            bbox = draw.textbbox((0,0), text, font=font)
-            tw, th = bbox[2]-bbox[0], bbox[3]-bbox[1]
+            bbox = draw.textbbox((0, 0), text, font=font)
+            tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
         except Exception:
-            tw, th = font_size*len(text)//2, font_size
+            tw, th = font_size * len(text) // 2, font_size
         margin = 15
         x = img.width - tw - margin
         y = img.height - th - margin
         pad = 6
-        draw.rectangle([x-pad, y-pad, x+tw+pad, y+th+pad], fill=(255,255,255,180))
-        draw.text((x, y), text, fill=(180,0,0,220), font=font)
+        draw.rectangle([x - pad, y - pad, x + tw + pad, y + th + pad], fill=(255, 255, 255, 180))
+        draw.text((x, y), text, fill=(180, 0, 0, 220), font=font)
         combined = Image.alpha_composite(img, overlay)
         combined.convert("RGB").save(image_path, optimize=True, quality=92)
     except Exception:
@@ -199,16 +330,15 @@ def convert_pdf_to_image():
                     page = doc[0]
                     mat = fitz.Matrix(3, 3)
                     pix = page.get_pixmap(matrix=mat, alpha=False)
-                    
-                    # ✅ الحل الجذري: اسم فريد لكل صورة لمنع الكاش
+
                     unique_image_name = f"Daily_rep_{int(time.time())}.png"
                     pix.save(unique_image_name)
                     doc.close()
-                    
+
                     optimize_image(unique_image_name, max_width=2500)
                     add_timestamp_to_image(unique_image_name)
                     add_watermark_to_image(unique_image_name, text="غرفة تحكم اجدابيا")
-                    
+
                     return True, "✅ تم تحديث التقرير من GitHub بنجاح!", unique_image_name
                 return False, "⚠️ ملف الـ PDF موجود في GitHub لكنه فارغ.", None
             return False, f"⚠️ فشل جلب الـ PDF من GitHub. كود الخطأ: {response.status_code}", None
@@ -222,16 +352,15 @@ def convert_pdf_to_image():
             page = doc[0]
             mat = fitz.Matrix(3, 3)
             pix = page.get_pixmap(matrix=mat, alpha=False)
-            
-            # في المحلي نستخدم اسماً ثابتاً أو فريداً (الأفضل فريد أيضاً)
+
             unique_image_name = f"Daily_rep_{int(time.time())}.png"
             pix.save(unique_image_name)
             doc.close()
-            
+
             optimize_image(unique_image_name, max_width=2500)
             add_timestamp_to_image(unique_image_name)
             add_watermark_to_image(unique_image_name, text="غرفة تحكم اجدابيا")
-            
+
             return True, "✅ تم تحديث صورة التقرير من الشبكة بنجاح!", unique_image_name
         except Exception as e:
             return False, f"❌ خطأ أثناء التحويل: {e}", None
@@ -285,8 +414,7 @@ def load_tank_data(path, sheet_names):
 
             for key, meta in VALUE_COLS.items():
                 col_found = False
-                
-                # 1. البحث بالاسم في الصف الأول
+
                 if not raw.empty:
                     header_row = raw.iloc[0].astype(str).str.upper().str.strip()
                     matched_cols = [i for i, val in enumerate(header_row) if meta['name'].upper() in val]
@@ -294,11 +422,10 @@ def load_tank_data(path, sheet_names):
                         data[key] = pd.to_numeric(raw.iloc[:, matched_cols[0]], errors='coerce')
                         col_found = True
 
-                # 2. البحث بالرقم إذا لم يوجد بالاسم
                 if not col_found and raw.shape[1] > meta['index']:
                     data[key] = pd.to_numeric(raw.iloc[:, meta['index']], errors='coerce')
                     col_found = True
-                
+
                 if not col_found:
                     data[key] = np.nan
 
@@ -369,7 +496,7 @@ def plot_tank_data(df, chart_type='lines+markers', year_label=''):
         hovermode='x unified', barmode=barmode,
         legend=dict(orientation='h', yanchor='bottom', y=1.02, xanchor='center', x=0.5, bgcolor='rgba(11, 30, 63, 0.9)', bordercolor='#4A90D9', borderwidth=2, font=dict(size=14, color='#FFFFFF')),
         margin=dict(l=70, r=30, t=100, b=70), height=550, dragmode='pan',
-        
+
         modebar=dict(
             orientation='v',
             bgcolor='rgba(11, 30, 63, 0.7)',
@@ -506,9 +633,11 @@ def yoy_summary_table(df, column_key, value_cols_meta):
 def render_tank_stats(df):
     valid_items = []
     for col, meta in VALUE_COLS.items():
-        if col not in df.columns: continue
+        if col not in df.columns:
+            continue
         series = df[col].dropna()
-        if series.empty: continue
+        if series.empty:
+            continue
         valid_items.append((col, meta, series))
 
     if not valid_items:
@@ -522,9 +651,12 @@ def render_tank_stats(df):
         delta = last_val - prev_val
         total_sum = series.sum()
 
-        if delta > 0: delta_color = '#AFFF00'; delta_icon = '▲'
-        elif delta < 0: delta_color = '#FF6B6B'; delta_icon = '▼'
-        else: delta_color = '#E8F4FD'; delta_icon = '●'
+        if delta > 0:
+            delta_color = '#AFFF00'; delta_icon = '▲'
+        elif delta < 0:
+            delta_color = '#FF6B6B'; delta_icon = '▼'
+        else:
+            delta_color = '#E8F4FD'; delta_icon = '●'
 
         with stat_cols[idx]:
             st.markdown(f"""
@@ -557,163 +689,128 @@ def render_tank_stats(df):
 
             st.markdown("</div>", unsafe_allow_html=True)
 
-def show_help_modal():
-    """عرض نافذة منبثقة بدليل استخدام الصفحة (يدعم st.dialog إن وُجد)"""
-    if hasattr(st, "dialog"):
-        @st.dialog("❓ دليل استخدام الصفحة", width="large")
-        def _help_dialog():
-            # 🎨 تلوين خلفية النافذة بالداكن ليظهر النص الفاتح بوضوح
-            st.markdown("""
-            <style>
-                div[role="dialog"] {
-                    background-color: #0B1E3F !important;
-                    border: 2px solid #4A90D9 !important;
-                    border-radius: 16px !important;
-                    box-shadow: 0 0 40px rgba(74,144,217,0.5) !important;
-                }
-                div[role="dialog"] h2,
-                div[role="dialog"] h3 {
-                    color: #F9CA24 !important;
-                }
-                div[role="dialog"] p,
-                div[role="dialog"] li,
-                div[role="dialog"] ul {
-                    color: #E8F4FD !important;
-                    font-family: Arial, sans-serif !important;
-                    font-size: 16px !important;
-                    line-height: 1.9 !important;
-                }
-                div[role="dialog"] code {
-                    color: #AFFF00 !important;
-                    background: rgba(0,0,0,0.35) !important;
-                    padding: 2px 6px !important;
-                    border-radius: 4px !important;
-                }
-                div[role="dialog"] b, div[role="dialog"] strong {
-                    color: #FFFFFF !important;
-                }
-            </style>
-            """, unsafe_allow_html=True)
-
-            st.markdown("""
-            <div style="direction: rtl; text-align: right; font-family: Arial, sans-serif; line-height: 1.9;">
-                <h3 style="color: #F9CA24; border-bottom: 2px solid #4A90D9; padding-bottom: 8px;">📋 التقرير اليومي</h3>
-                <ul style="color: #E8F4FD; font-size: 15px;">
-                    <li>يتم جلب التقرير تلقائياً من ملف <code>Daily_rep.pdf</code> وتحويله إلى صورة.</li>
-                    <li>استخدم زر <b>🔄 إعادة توليد التقرير</b> لتحديث الصورة يدوياً.</li>
-                    <li>استخدم شريط <b>🔍 حجم العرض</b> لتكبير/تصغير الصورة.</li>
-                    <li>يمكنك تحميل الصورة بصيغة PNG عبر زر <b>🖼️ تحميل الصورة</b>.</li>
-                </ul>
-
-                <h3 style="color: #F9CA24; border-bottom: 2px solid #4A90D9; padding-bottom: 8px; margin-top: 20px;">📊 قراءات الخطوط</h3>
-                <ul style="color: #E8F4FD; font-size: 15px;">
-                    <li><b>🎨 نوع الرسم:</b> اختر بين خطي، خط فقط، أو أعمدة.</li>
-                    <li><b>📅 الفترة:</b> حدد نطاق التاريخ المطلوب عرضه.</li>
-                    <li><b>📊 إحصائيات:</b> فعّل/عطّل عرض بطاقات الإحصائيات السريعة.</li>
-                    <li><b>📋 جدول القراءات:</b> افتح القائمة لعرض الجدول وتحميله CSV/Excel.</li>
-                </ul>
-
-                <h3 style="color: #F9CA24; border-bottom: 2px solid #4A90D9; padding-bottom: 8px; margin-top: 20px;">📅 المقارنة السنوية (YoY)</h3>
-                <ul style="color: #E8F4FD; font-size: 15px;">
-                    <li>اختر الخط من القائمة المنسدلة <b>🛢️ اختر الخط</b>.</li>
-                    <li>اختر نوع الرسم (خطي / أعمدة).</li>
-                    <li>يقارن القراءات عبر السنوات على نفس المحور الزمني (يناير → ديسمبر).</li>
-                    <li>يمكنك تحميل جدول الملخص السنوي بصيغة CSV.</li>
-                </ul>
-
-                <h3 style="color: #F9CA24; border-bottom: 2px solid #4A90D9; padding-bottom: 8px; margin-top: 20px;">📹 الكاميرا المباشرة</h3>
-                <ul style="color: #E8F4FD; font-size: 15px;">
-                    <li>تظهر فقط للمستخدمين بصلاحية <b>مستوى 1</b>.</li>
-                    <li>يتم تحديث الصورة تلقائياً كل 10-20 ثانية.</li>
-                    <li>في السحابة يتم جلب الصورة من GitHub.</li>
-                </ul>
-
-                <h3 style="color: #F9CA24; border-bottom: 2px solid #4A90D9; padding-bottom: 8px; margin-top: 20px;">💡 نصائح عامة</h3>
-                <ul style="color: #E8F4FD; font-size: 15px;">
-                    <li>استخدم <b>🖱️ عجلة الماوس</b> للتكبير/التصغير على الرسوم البيانية.</li>
-                    <li>اسحب الرسم البياني <b>بالماوس</b> للتنقل أفقياً.</li>
-                    <li>زر <b>📷</b> في شريط الأدوات يحفظ الرسم كصورة PNG.</li>
-                    <li>بعض الأزرار تتطلب صلاحيات معينة حسب مستوى حسابك.</li>
-                </ul>
-            </div>
-            """, unsafe_allow_html=True)
-
-            if st.button("✅ فهمت، إغلاق", use_container_width=True, type="primary", key="help_close_btn"):
-                st.session_state.show_help_modal = False
-                st.rerun()
-
-        _help_dialog()
-    else:
-        # بديل في حال كان إصدار Streamlit قديماً
-        with st.expander("❓ دليل استخدام الصفحة", expanded=True):
-            st.markdown("""
-            <div style="direction: rtl; text-align: right; font-family: Arial, sans-serif; line-height: 1.9;">
-                <h3 style="color: #F9CA24;">📋 التقرير اليومي</h3>
-                <ul style="color: #1A5276; font-size: 15px;">
-                    <li>يتم جلب التقرير تلقائياً من ملف <code>Daily_rep.pdf</code> وتحويله إلى صورة.</li>
-                    <li>استخدم زر <b>🔄 إعادة توليد التقرير</b> لتحديث الصورة يدوياً.</li>
-                    <li>استخدم شريط <b>🔍 حجم العرض</b> لتكبير/تصغير الصورة.</li>
-                    <li>يمكنك تحميل الصورة بصيغة PNG عبر زر <b>🖼️ تحميل الصورة</b>.</li>
-                </ul>
-                <h3 style="color: #F9CA24;">📊 قراءات الخطوط</h3>
-                <ul style="color: #1A5276; font-size: 15px;">
-                    <li><b>🎨 نوع الرسم:</b> اختر بين خطي، خط فقط، أو أعمدة.</li>
-                    <li><b>📅 الفترة:</b> حدد نطاق التاريخ المطلوب عرضه.</li>
-                    <li><b>📊 إحصائيات:</b> فعّل/عطّل عرض بطاقات الإحصائيات السريعة.</li>
-                    <li><b>📋 جدول القراءات:</b> افتح القائمة لعرض الجدول وتحميله CSV/Excel.</li>
-                </ul>
-                <h3 style="color: #F9CA24;">📅 المقارنة السنوية (YoY)</h3>
-                <ul style="color: #1A5276; font-size: 15px;">
-                    <li>اختر الخط من القائمة المنسدلة <b>🛢️ اختر الخط</b>.</li>
-                    <li>اختر نوع الرسم (خطي / أعمدة).</li>
-                    <li>يقارن القراءات عبر السنوات على نفس المحور الزمني (يناير → ديسمبر).</li>
-                    <li>يمكنك تحميل جدول الملخص السنوي بصيغة CSV.</li>
-                </ul>
-                <h3 style="color: #F9CA24;">📹 الكاميرا المباشرة</h3>
-                <ul style="color: #1A5276; font-size: 15px;">
-                    <li>تظهر فقط للمستخدمين بصلاحية <b>مستوى 1</b>.</li>
-                    <li>يتم تحديث الصورة تلقائياً كل 10-20 ثانية.</li>
-                    <li>في السحابة يتم جلب الصورة من GitHub.</li>
-                </ul>
-                <h3 style="color: #F9CA24;">💡 نصائح عامة</h3>
-                <ul style="color: #1A5276; font-size: 15px;">
-                    <li>استخدم <b>🖱️ عجلة الماوس</b> للتكبير/التصغير على الرسوم البيانية.</li>
-                    <li>اسحب الرسم البياني <b>بالماوس</b> للتنقل أفقياً.</li>
-                    <li>زر <b>📷</b> في شريط الأدوات يحفظ الرسم كصورة PNG.</li>
-                    <li>بعض الأزرار تتطلب صلاحيات معينة حسب مستوى حسابك.</li>
-                </ul>
-            </div>
-            """, unsafe_allow_html=True)
-
-            if st.button("✅ فهمت، إغلاق", use_container_width=True, type="primary", key="help_close_btn_alt"):
-                st.session_state.show_help_modal = False
-                st.rerun()
 
 # ═══════════════════════════════════════════════════════════
-# 🎯 العنوان + الأزرار العلوية (عودة + مساعدة)
+# ❓ دالة نافذة المساعدة (Overlay مخصصة - تعمل بـ JS فقط)
 # ═══════════════════════════════════════════════════════════
-col_title, col_btn, col_help = st.columns([3, 1, 1])
+def render_help_overlay():
+    """
+    نافذة مساعدة مبنية بالكامل بـ HTML/CSS/JS.
+    - لا تستخدم st.session_state
+    - لا تستخدم st.rerun
+    - لا تتأثر بـ st_autorefresh
+    - لا تسبب ومضات
+    """
+    st.markdown("""
+    <!-- ❓ النافذة المنبثقة للمساعدة -->
+    <div class="help-overlay-bg" id="help-overlay-bg">
+        <div class="help-overlay-box">
+            <button class="help-close-btn"
+                    onclick="document.getElementById('help-overlay-bg').classList.remove('open')">✕</button>
+
+            <h2>❓ دليل استخدام الصفحة</h2>
+
+            <h3>📋 التقرير اليومي</h3>
+            <ul>
+                <li>يتم جلب التقرير تلقائياً من ملف <code>Daily_rep.pdf</code> وتحويله إلى صورة.</li>
+                <li>استخدم زر <b>🔄 إعادة توليد التقرير</b> لتحديث الصورة يدوياً.</li>
+                <li>استخدم شريط <b>🔍 حجم العرض</b> لتكبير/تصغير الصورة.</li>
+                <li>يمكنك تحميل الصورة بصيغة PNG عبر زر <b>🖼️ تحميل الصورة</b>.</li>
+            </ul>
+
+            <h3>📊 قراءات الخطوط</h3>
+            <ul>
+                <li><b>🎨 نوع الرسم:</b> اختر بين خطي، خط فقط، أو أعمدة.</li>
+                <li><b>📅 الفترة:</b> حدد نطاق التاريخ المطلوب عرضه.</li>
+                <li><b>📊 إحصائيات:</b> فعّل/عطّل عرض بطاقات الإحصائيات السريعة.</li>
+                <li><b>📋 جدول القراءات:</b> افتح القائمة لعرض الجدول وتحميله CSV/Excel.</li>
+            </ul>
+
+            <h3>📅 المقارنة السنوية (YoY)</h3>
+            <ul>
+                <li>اختر الخط من القائمة المنسدلة <b>🛢️ اختر الخط</b>.</li>
+                <li>اختر نوع الرسم (خطي / أعمدة).</li>
+                <li>يقارن القراءات عبر السنوات على نفس المحور الزمني (يناير → ديسمبر).</li>
+                <li>يمكنك تحميل جدول الملخص السنوي بصيغة CSV.</li>
+            </ul>
+
+            <h3>📹 الكاميرا المباشرة</h3>
+            <ul>
+                <li>تظهر فقط للمستخدمين بصلاحية <b>مستوى 1</b>.</li>
+                <li>يتم تحديث الصورة تلقائياً كل 10-20 ثانية.</li>
+                <li>في السحابة يتم جلب الصورة من GitHub.</li>
+            </ul>
+
+            <h3>💡 نصائح عامة</h3>
+            <ul>
+                <li>استخدم <b>🖱️ عجلة الماوس</b> للتكبير/التصغير على الرسوم البيانية.</li>
+                <li>اسحب الرسم البياني <b>بالماوس</b> للتنقل أفقياً.</li>
+                <li>زر <b>📷</b> في شريط الأدوات يحفظ الرسم كصورة PNG.</li>
+                <li>بعض الأزرار تتطلب صلاحيات معينة حسب مستوى حسابك.</li>
+            </ul>
+
+            <button class="help-footer-btn"
+                    onclick="document.getElementById('help-overlay-bg').classList.remove('open')">
+                ✅ فهمت، إغلاق
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // إغلاق عند الضغط على الخلفية المعتمة
+        (function() {
+            var bg = document.getElementById('help-overlay-bg');
+            if (bg) {
+                bg.addEventListener('click', function(e) {
+                    if (e.target === bg) bg.classList.remove('open');
+                });
+            }
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape') {
+                    var b = document.getElementById('help-overlay-bg');
+                    if (b) b.classList.remove('open');
+                }
+            });
+        })();
+    </script>
+    """, unsafe_allow_html=True)
+
+
+# ═══════════════════════════════════════════════════════════
+# 🎯 العنوان + الأزرار العلوية (العودة للرئيسية + المساعدة)
+# ═══════════════════════════════════════════════════════════
+col_title, col_btns = st.columns([3, 1.4])
+
 with col_title:
     st.markdown("""
-    <h2 style='margin: 0; padding-bottom: 5px; font-family: Arial; font-size: 24px; color: #1A5276;'>
+    <h2 style='margin: 0; padding-top: 8px; font-family: Arial; font-size: 24px; color: #1A5276;'>
         📋 التقرير اليومي + 📹 المباشر
     </h2>
     """, unsafe_allow_html=True)
-with col_btn:
-    if st.button("🏠 العودة للرئيسية", width="stretch", type="primary", key="back_top"):
-        st.switch_page("app_main.py")
-with col_help:
-    if st.button("❓ مساعدة", width="stretch", type="secondary", key="help_top"):
-        st.session_state.show_help_modal = True
 
-# عرض نافذة المساعدة إن طُلبت
-if st.session_state.get("show_help_modal", False):
-    show_help_modal()
+with col_btns:
+    btn_col1, btn_col2 = st.columns([2.4, 1])
+    with btn_col1:
+        if st.button("🏠 العودة للرئيسية", use_container_width=True, type="primary", key="back_top"):
+            st.switch_page("app_main.py")
+    with btn_col2:
+        # زر المساعدة عبر HTML/JS مباشرة - بدون أي تأثير على session_state
+        st.markdown("""
+        <div class="help-top-btn"
+             onclick="document.getElementById('help-overlay-bg').classList.add('open')"
+             title="دليل استخدام الصفحة">
+            ❓ مساعدة
+        </div>
+        """, unsafe_allow_html=True)
+
+# ❓ عرض نافذة المساعدة مرة واحدة فقط (تعمل بجانب المتصفح)
+render_help_overlay()
+
 
 # ═══════════════════════════════════════════════════════════
 # 🎯 بناء التبويبات بناءً على الصلاحيات
 # ═══════════════════════════════════════════════════════════
-can_view_camera = st.session_state.user_level in [1] 
+can_view_camera = st.session_state.user_level in [1]
 
 if can_view_camera:
     tab1, tab2 = st.tabs(["📋 التقرير اليومي", "📹 المباشر | لقطة كل 30 ثانية"])
@@ -726,13 +823,13 @@ with tab1:
         <h1 style="color: #F9CA24; font-size: 48px; margin: 0 0 25px 0; text-shadow: 2px 2px 10px rgba(0,0,0,0.5); font-weight: bold; font-family: Arial, sans-serif;">🌟 مشروع النهر الصناعى - المرحلة الأولى 🌟</h1>
         <h2 style="color: #FFFFFF; font-size: 38px; margin: 0 0 35px 0; text-shadow: 1px 1px 5px rgba(0,0,0,0.5); font-weight: bold; font-family: Arial, sans-serif;">📍 غرفة تحكم اجدابيا</h2>
         <p style="font-size: 28px; color: #E8F4FD; line-height: 2.3; margin: 0 auto; font-weight: 400; font-family: Arial, sans-serif; max-width: 1100px;">
-            <strong style="color: #AFFF00; font-size: 32px;">بمشيئة الله وفضله</strong> 
-            في هذا المشروع الضخم 
-            <strong style="color: #F9CA24; font-size: 30px;">( مشروع النهر الصناعى - المرحلة الأولى )</strong>، 
-            " فأنا <strong style="color: #F9CA24; font-size: 30px;">( موقع خزان التجميع والموازنة - اجدابيا )</strong> 
+            <strong style="color: #AFFF00; font-size: 32px;">بمشيئة الله وفضله</strong>
+            في هذا المشروع الضخم
+            <strong style="color: #F9CA24; font-size: 30px;">( مشروع النهر الصناعى - المرحلة الأولى )</strong>،
+            " فأنا <strong style="color: #F9CA24; font-size: 30px;">( موقع خزان التجميع والموازنة - اجدابيا )</strong>
             <strong style="color: #AFFF00; font-size: 28px;">
-            النقطة التي تتلاقى فيها كل الإمدادات، والعين التي ترى أول خيط من خلل في شبكة التوزيع. 
-            مكاني ليس مجرد موقع عمل، بل هو غرفة التحكم التي تبدأ منها رحلة استقرار المياه، 
+            النقطة التي تتلاقى فيها كل الإمدادات، والعين التي ترى أول خيط من خلل في شبكة التوزيع.
+            مكاني ليس مجرد موقع عمل، بل هو غرفة التحكم التي تبدأ منها رحلة استقرار المياه،
             وتنتهي إليها أي إشارة خطر.
             </strong>"
         </p>
@@ -750,26 +847,25 @@ with tab1:
 
     st.markdown("### 📋 التقرير اليومي - Daily_rep")
 
-    # المتغير الذي سيحمل مسار الصورة الفريد
     current_img_path = None
 
-    # 🔄 إجبار التطبيق على تحديث التقرير في كل مرة يتم فتح الصفحة
     if is_local_network:
         if not os.path.exists(LOCAL_IMAGE_PATH) or (os.path.exists(NETWORK_PDF_PATH) and os.path.getmtime(NETWORK_PDF_PATH) > os.path.getmtime(LOCAL_IMAGE_PATH)):
             with st.spinner('🔄 تم اكتشاف تحديث جديد، جاري التحديث...'):
                 ok, msg, img_path = convert_pdf_to_image()
-                if ok: current_img_path = img_path
+                if ok:
+                    current_img_path = img_path
         else:
-             current_img_path = LOCAL_IMAGE_PATH # في حال لم يتم التحديث نستخدم القديم
+            current_img_path = LOCAL_IMAGE_PATH
     else:
-        # في السحابة: نقوم بجلب أحدث نسخة دائماً
         with st.spinner('🔄 جاري جلب أحدث تقرير من السحابة...'):
             ok, msg, img_path = convert_pdf_to_image()
-            if ok: current_img_path = img_path
+            if ok:
+                current_img_path = img_path
 
     col1, col2 = st.columns([1, 1])
     with col1:
-        if st.button("🔄 إعادة توليد التقرير", width="stretch", type="primary"):
+        if st.button("🔄 إعادة توليد التقرير", use_container_width=True, type="primary"):
             with st.spinner('⏳ جاري التحويل...'):
                 ok, msg, img_path = convert_pdf_to_image()
                 if ok:
@@ -794,7 +890,7 @@ with tab1:
                 st.download_button(
                     "🖼️ تحميل الصورة PNG", data=f.read(),
                     file_name=f'Daily_rep_{datetime.now().strftime("%Y%m%d_%H%M%S")}.png',
-                    mime='image/png', width="stretch"
+                    mime='image/png', use_container_width=True
                 )
         except Exception as e:
             st.error(f"❌ حدث خطأ أثناء قراءة الصورة: {e}. جاري محاولة إعادة توليدها...")
@@ -881,7 +977,7 @@ with tab1:
             st.plotly_chart(
                 plot_tank_data(df_filtered, chart_type, year_label),
                 use_container_width=True,
-                theme=None, 
+                theme=None,
                 config={'displayModeBar': True, 'scrollZoom': True, 'toImageButtonOptions': {'format': 'png', 'filename': f'tank_readings_{year_label.replace(" / ", "_")}_{datetime.now().strftime("%Y%m%d")}', 'height': 800, 'width': 1600, 'scale': 2}}
             )
 
@@ -944,7 +1040,7 @@ with tab1:
                         st.info(f"ℹ️ تحميل Excel غير متاح الآن ({e}). استخدم CSV.")
 
         # ═══════════════════════════════════════════════════════════
-        # 📅 المقارنة السنوية (Year-over-Year) — جديدة
+        # 📅 المقارنة السنوية (Year-over-Year)
         # ═══════════════════════════════════════════════════════════
         st.markdown("---")
         st.markdown("## 📅 المقارنة السنوية (Year-over-Year)")
@@ -1035,7 +1131,6 @@ with tab1:
 if can_view_camera:
     with tab2:
         if is_local_network:
-            # 🏢 المحلي
             import cv2
             st_autorefresh(interval=20000, key="local_camera_refresh")
             if os.path.exists(LOCAL_CAMERA_PATH):
@@ -1043,12 +1138,11 @@ if can_view_camera:
             else:
                 st.warning("⏳ لم يتم العثور على `live_camera.jpg` بعد.")
         else:
-            # ☁️ السحابة (الحل الجذري لتجاوز الكاش)
             st_autorefresh(interval=10000, key="camera_refresh")
             st.markdown("<h3 style='text-align: center;'>📹 الكاميرا المباشرة (سحابي)</h3>", unsafe_allow_html=True)
-            
+
             GITHUB_TOKEN = st.secrets.get("GITHUB_TOKEN", "")
-            
+
             if not GITHUB_TOKEN:
                 st.error("❌ لم يتم العثور على GITHUB_TOKEN في إعدادات Streamlit Cloud.")
             else:
@@ -1057,10 +1151,10 @@ if can_view_camera:
                     "Authorization": f"token {GITHUB_TOKEN}",
                     "Accept": "application/vnd.github.v3+json"
                 }
-                
+
                 try:
                     response = requests.get(f"{API_URL}?t={int(time.time())}", headers=headers, timeout=10)
-                    
+
                     if response.status_code == 200:
                         file_data = response.json()
                         content_b64 = file_data.get("content")
@@ -1077,5 +1171,5 @@ st.markdown("---")
 st.markdown("## 📊 الفاقد فى كميات المياه بخزان اجدابيا= الداخل للخزان - (الخارج من الخزان + الزيادة فى المخزون +البخر)")
 col1, col2, col3 = st.columns([1, 2, 1])
 with col3:
-    if st.button("🏠 العودة للرئيسية", width="stretch", type="primary", key="back_bottom"):
+    if st.button("🏠 العودة للرئيسية", use_container_width=True, type="primary", key="back_bottom"):
         st.switch_page("app_main.py")
