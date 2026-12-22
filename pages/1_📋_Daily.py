@@ -1,7 +1,7 @@
 """
 الصفحة 1: التقرير اليومي + الكاميرات + قراءات الخطوط (نسخة ذكية مع الصلاحيات)
 + المقارنة السنوية (Year-over-Year)
-+ نافذة مساعدة مخصصة (Overlay) تعمل بـ JavaScript فقط - بدون ومضات
++ نافذة مساعدة مخصصة (Overlay) تعمل بـ components.html - بدون ومضات
 """
 import sys
 import os
@@ -558,15 +558,15 @@ def render_tank_stats(df):
 
 
 # ═══════════════════════════════════════════════════════════
-# ❓ نافذة المساعدة (Overlay) - الحل المضمون
+# ❓ نافذة المساعدة (Overlay) - الحل المضمون بـ components.html
 # ═══════════════════════════════════════════════════════════
 def render_help_overlay():
     """
     نافذة مساعدة تعمل بـ HTML/CSS/JS خالص.
-    - الفتح يتم من خلال onclick="window.openHelp()" على زر المساعدة.
-    - الإغلاق بـ window.closeHelp().
+    - CSS و HTML النافذة تُعرض عبر st.markdown.
+    - تعريف دوال JS يتم عبر components.html لأن st.markdown يفلتر <script>.
     """
-    # 1) تعريف CSS + دوال JS العامة (يجب أن يُنفذ أولاً)
+    # 1) CSS النافذة
     st.markdown("""
     <style>
         .help-overlay-bg {
@@ -694,33 +694,42 @@ def render_help_overlay():
             transform: scale(1.03);
         }
     </style>
-
-    <script>
-        // تعريف الدوال العامة لفتح/إغلاق النافذة
-        window.openHelp = function() {
-            var bg = document.getElementById('help-overlay-bg');
-            if (bg) bg.classList.add('open');
-        };
-        window.closeHelp = function() {
-            var bg = document.getElementById('help-overlay-bg');
-            if (bg) bg.classList.remove('open');
-        };
-        // إغلاق عند النقر على الخلفية أو زر Escape
-        setTimeout(function() {
-            var bg = document.getElementById('help-overlay-bg');
-            if (bg) {
-                bg.addEventListener('click', function(e) {
-                    if (e.target === bg) bg.classList.remove('open');
-                });
-            }
-            document.addEventListener('keydown', function(e) {
-                if (e.key === 'Escape') window.closeHelp();
-            });
-        }, 300);
-    </script>
     """, unsafe_allow_html=True)
 
-    # 2) HTML النافذة المنبثقة نفسها (مخفية افتراضياً)
+    # 2) تعريف دوال JS عبر components.html (لأن st.markdown يفلتر <script>)
+    components.html("""
+    <script>
+        try {
+            var parentWin = window.parent;
+            parentWin.openHelp = function() {
+                var bg = parentWin.document.getElementById('help-overlay-bg');
+                if (bg) bg.classList.add('open');
+            };
+            parentWin.closeHelp = function() {
+                var bg = parentWin.document.getElementById('help-overlay-bg');
+                if (bg) bg.classList.remove('open');
+            };
+            setTimeout(function() {
+                var bg = parentWin.document.getElementById('help-overlay-bg');
+                if (bg) {
+                    bg.addEventListener('click', function(e) {
+                        if (e.target === bg) bg.classList.remove('open');
+                    });
+                }
+                parentWin.document.addEventListener('keydown', function(e) {
+                    if (e.key === 'Escape') {
+                        var b = parentWin.document.getElementById('help-overlay-bg');
+                        if (b) b.classList.remove('open');
+                    }
+                });
+            }, 300);
+        } catch(err) {
+            console.error('Help script error:', err);
+        }
+    </script>
+    """, height=0)
+
+    # 3) HTML النافذة المنبثقة (مخفية افتراضياً)
     st.markdown("""
     <div class="help-overlay-bg" id="help-overlay-bg">
         <div class="help-overlay-box">
@@ -799,7 +808,6 @@ with col_btns:
         if st.button("🏠 العودة للرئيسية", use_container_width=True, type="primary", key="back_top"):
             st.switch_page("app_main.py")
     with btn_col2:
-        # زر المساعدة - يستدعي window.openHelp() المعرّفة أعلاه
         st.markdown("""
         <div class="help-top-btn"
              onclick="window.openHelp()"
