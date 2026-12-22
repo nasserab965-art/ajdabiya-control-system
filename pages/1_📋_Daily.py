@@ -1,8 +1,8 @@
 """
 الصفحة 1: التقرير اليومي + الكاميرات + قراءات الخطوط (نسخة ذكية مع الصلاحيات)
 + المقارنة السنوية (Year-over-Year)
-+ نافذة مساعدة مخصصة (Overlay) بدون ومضات
-""" 
++ نافذة مساعدة مخصصة (Overlay) تعمل بـ JavaScript فقط - بدون ومضات
+"""
 import sys
 import os
 import platform
@@ -11,6 +11,7 @@ import base64
 from datetime import datetime, date, timedelta
 from io import BytesIO
 import streamlit as st
+import streamlit.components.v1 as components
 
 # ═══════════════════════════════════════════════════════════
 # 🛡️ حماية الصفحة والتحقق من الصلاحيات
@@ -83,143 +84,13 @@ st.markdown("""
         padding: 8px !important;
         border-radius: 8px !important;
     }
-
-    /* ═══════════════════════════════════════════════════════════
-       ❓ نافذة المساعدة المخصصة (Overlay) - تنسيقات CSS
-       ═══════════════════════════════════════════════════════════ */
-    .help-overlay-bg {
-        display: none;
-        position: fixed;
-        inset: 0;
-        background: rgba(0, 0, 0, 0.65);
-        z-index: 999999;
-        justify-content: center;
-        align-items: center;
-        padding: 20px;
-    }
-    .help-overlay-bg.open { display: flex; }
-
-    .help-overlay-box {
-        background: linear-gradient(135deg, #0B1E3F 0%, #163A6B 100%);
-        border: 2px solid #4A90D9;
-        border-radius: 18px;
-        max-width: 850px;
-        width: 100%;
-        max-height: 85vh;
-        overflow-y: auto;
-        padding: 30px 35px;
-        direction: rtl;
-        text-align: right;
-        font-family: Arial, sans-serif;
-        box-shadow: 0 0 60px rgba(74, 144, 217, 0.5);
-        position: relative;
-        color: #E8F4FD;
-    }
-
-    .help-overlay-box h2 {
-        color: #F9CA24;
-        font-size: 26px;
-        margin: 0 0 20px 0;
-        border-bottom: 2px solid #4A90D9;
-        padding-bottom: 12px;
-    }
-    .help-overlay-box h3 {
-        color: #F9CA24;
-        font-size: 19px;
-        margin: 22px 0 8px 0;
-        border-bottom: 1px solid #4A90D9;
-        padding-bottom: 6px;
-    }
-    .help-overlay-box ul {
-        list-style: none;
-        padding-right: 0;
-        margin: 8px 0;
-    }
-    .help-overlay-box ul li {
-        color: #E8F4FD;
-        font-size: 16px;
-        line-height: 2;
-        padding-right: 22px;
-        position: relative;
-    }
-    .help-overlay-box ul li::before {
-        content: "•";
-        color: #F9CA24;
-        font-weight: bold;
-        position: absolute;
-        right: 0;
-        font-size: 20px;
-    }
-    .help-overlay-box b, .help-overlay-box strong { color: #AFFF00; }
-    .help-overlay-box code {
-        color: #AFFF00;
-        background: rgba(0, 0, 0, 0.4);
-        padding: 2px 8px;
-        border-radius: 4px;
-        font-size: 14px;
-    }
-
-    .help-close-btn {
-        position: absolute;
-        top: 15px;
-        left: 20px;
-        background: #FF6B6B;
-        color: #FFFFFF;
-        border: none;
-        width: 38px;
-        height: 38px;
-        border-radius: 50%;
-        font-size: 20px;
-        font-weight: bold;
-        cursor: pointer;
-        box-shadow: 0 4px 12px rgba(255, 107, 107, 0.5);
-        transition: transform 0.2s;
-    }
-    .help-close-btn:hover { transform: scale(1.15); }
-
-    .help-footer-btn {
-        display: block;
-        margin: 25px auto 0 auto;
-        padding: 12px 40px;
-        background: linear-gradient(135deg, #AFFF00 0%, #4A90D9 100%);
-        color: #0B1E3F;
-        font-weight: bold;
-        font-size: 16px;
-        border: none;
-        border-radius: 10px;
-        cursor: pointer;
-        box-shadow: 0 4px 15px rgba(175, 255, 0, 0.4);
-        transition: transform 0.2s;
-    }
-    .help-footer-btn:hover { transform: scale(1.05); }
-
-    /* زر المساعدة في الشريط العلوي */
-    .help-top-btn {
-        cursor: pointer;
-        background: #FFFFFF;
-        border: 2px solid #4A90D9;
-        border-radius: 8px;
-        text-align: center;
-        padding: 12px;
-        font-weight: bold;
-        color: #1A5276;
-        font-family: Arial, sans-serif;
-        box-shadow: 0 2px 8px rgba(74, 144, 217, 0.25);
-        transition: all 0.2s;
-        user-select: none;
-    }
-    .help-top-btn:hover {
-        background: #4A90D9;
-        color: #FFFFFF;
-        transform: scale(1.03);
-    }
 </style>
 """, unsafe_allow_html=True)
 
 is_local_network = platform.system() == "Windows"
 
 NETWORK_PDF_PATH = r'\\CTRL-ROOM\ctsh\Daily_rep.pdf'
-LOCAL_IMAGE_PATH = 'Daily_rep.png'  # للاستخدام المحلي فقط
+LOCAL_IMAGE_PATH = 'Daily_rep.png'
 LOCAL_CAMERA_PATH = 'live_camera.jpg'
 MAINJOB_PATH = 'mainjob.xlsx'
 
@@ -366,7 +237,7 @@ def convert_pdf_to_image():
             return False, f"❌ خطأ أثناء التحويل: {e}", None
 
 # ═══════════════════════════════════════════════════════════
-# 🌟 تعريف الأعمدة (البحث بالاسم أو بالرقم)
+# 🌟 تعريف الأعمدة
 # ═══════════════════════════════════════════════════════════
 DATE_COL_INDEX = 0
 DATE_COL = 'DATE_INTERNAL'
@@ -380,9 +251,6 @@ VALUE_COLS = {
     'COL_RES': {'label': 'RES. LEVEL AJD', 'color': '#FFFFFF', 'index': 24, 'name': 'RES. LEVEL'},
 }
 
-# ═══════════════════════════════════════════════════════════
-# 📅 ألوان السنوات للمقارنة السنوية (YoY)
-# ═══════════════════════════════════════════════════════════
 YEAR_COLORS = {
     2025: '#4A90D9',
     2026: '#AFFF00',
@@ -496,7 +364,6 @@ def plot_tank_data(df, chart_type='lines+markers', year_label=''):
         hovermode='x unified', barmode=barmode,
         legend=dict(orientation='h', yanchor='bottom', y=1.02, xanchor='center', x=0.5, bgcolor='rgba(11, 30, 63, 0.9)', bordercolor='#4A90D9', borderwidth=2, font=dict(size=14, color='#FFFFFF')),
         margin=dict(l=70, r=30, t=100, b=70), height=550, dragmode='pan',
-
         modebar=dict(
             orientation='v',
             bgcolor='rgba(11, 30, 63, 0.7)',
@@ -691,22 +558,173 @@ def render_tank_stats(df):
 
 
 # ═══════════════════════════════════════════════════════════
-# ❓ دالة نافذة المساعدة (Overlay مخصصة - تعمل بـ JS فقط)
+# ❓ نافذة المساعدة (Overlay) - الحل المضمون
 # ═══════════════════════════════════════════════════════════
 def render_help_overlay():
     """
-    نافذة مساعدة مبنية بالكامل بـ HTML/CSS/JS.
-    - لا تستخدم st.session_state
-    - لا تستخدم st.rerun
-    - لا تتأثر بـ st_autorefresh
-    - لا تسبب ومضات
+    نافذة مساعدة تعمل بـ HTML/CSS/JS خالص.
+    - الفتح يتم من خلال onclick="window.openHelp()" على زر المساعدة.
+    - الإغلاق بـ window.closeHelp().
     """
+    # 1) تعريف CSS + دوال JS العامة (يجب أن يُنفذ أولاً)
     st.markdown("""
-    <!-- ❓ النافذة المنبثقة للمساعدة -->
+    <style>
+        .help-overlay-bg {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.65);
+            z-index: 999999;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .help-overlay-bg.open { display: flex; }
+
+        .help-overlay-box {
+            background: linear-gradient(135deg, #0B1E3F 0%, #163A6B 100%);
+            border: 2px solid #4A90D9;
+            border-radius: 18px;
+            max-width: 850px;
+            width: 100%;
+            max-height: 85vh;
+            overflow-y: auto;
+            padding: 30px 35px;
+            direction: rtl;
+            text-align: right;
+            font-family: Arial, sans-serif;
+            box-shadow: 0 0 60px rgba(74, 144, 217, 0.5);
+            position: relative;
+            color: #E8F4FD;
+        }
+        .help-overlay-box h2 {
+            color: #F9CA24;
+            font-size: 26px;
+            margin: 0 0 20px 0;
+            border-bottom: 2px solid #4A90D9;
+            padding-bottom: 12px;
+        }
+        .help-overlay-box h3 {
+            color: #F9CA24;
+            font-size: 19px;
+            margin: 22px 0 8px 0;
+            border-bottom: 1px solid #4A90D9;
+            padding-bottom: 6px;
+        }
+        .help-overlay-box ul {
+            list-style: none;
+            padding-right: 0;
+            margin: 8px 0;
+        }
+        .help-overlay-box ul li {
+            color: #E8F4FD;
+            font-size: 16px;
+            line-height: 2;
+            padding-right: 22px;
+            position: relative;
+        }
+        .help-overlay-box ul li::before {
+            content: "•";
+            color: #F9CA24;
+            font-weight: bold;
+            position: absolute;
+            right: 0;
+            font-size: 20px;
+        }
+        .help-overlay-box b, .help-overlay-box strong { color: #AFFF00; }
+        .help-overlay-box code {
+            color: #AFFF00;
+            background: rgba(0, 0, 0, 0.4);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        .help-close-btn {
+            position: absolute;
+            top: 15px;
+            left: 20px;
+            background: #FF6B6B;
+            color: #FFFFFF;
+            border: none;
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            font-size: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(255, 107, 107, 0.5);
+            transition: transform 0.2s;
+        }
+        .help-close-btn:hover { transform: scale(1.15); }
+
+        .help-footer-btn {
+            display: block;
+            margin: 25px auto 0 auto;
+            padding: 12px 40px;
+            background: linear-gradient(135deg, #AFFF00 0%, #4A90D9 100%);
+            color: #0B1E3F;
+            font-weight: bold;
+            font-size: 16px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(175, 255, 0, 0.4);
+            transition: transform 0.2s;
+        }
+        .help-footer-btn:hover { transform: scale(1.05); }
+
+        .help-top-btn {
+            cursor: pointer;
+            background: #FFFFFF;
+            border: 2px solid #4A90D9;
+            border-radius: 8px;
+            text-align: center;
+            padding: 12px;
+            font-weight: bold;
+            color: #1A5276;
+            font-family: Arial, sans-serif;
+            box-shadow: 0 2px 8px rgba(74, 144, 217, 0.25);
+            transition: all 0.2s;
+            user-select: none;
+        }
+        .help-top-btn:hover {
+            background: #4A90D9;
+            color: #FFFFFF;
+            transform: scale(1.03);
+        }
+    </style>
+
+    <script>
+        // تعريف الدوال العامة لفتح/إغلاق النافذة
+        window.openHelp = function() {
+            var bg = document.getElementById('help-overlay-bg');
+            if (bg) bg.classList.add('open');
+        };
+        window.closeHelp = function() {
+            var bg = document.getElementById('help-overlay-bg');
+            if (bg) bg.classList.remove('open');
+        };
+        // إغلاق عند النقر على الخلفية أو زر Escape
+        setTimeout(function() {
+            var bg = document.getElementById('help-overlay-bg');
+            if (bg) {
+                bg.addEventListener('click', function(e) {
+                    if (e.target === bg) bg.classList.remove('open');
+                });
+            }
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape') window.closeHelp();
+            });
+        }, 300);
+    </script>
+    """, unsafe_allow_html=True)
+
+    # 2) HTML النافذة المنبثقة نفسها (مخفية افتراضياً)
+    st.markdown("""
     <div class="help-overlay-bg" id="help-overlay-bg">
         <div class="help-overlay-box">
-            <button class="help-close-btn"
-                    onclick="document.getElementById('help-overlay-bg').classList.remove('open')">✕</button>
+            <button class="help-close-btn" onclick="window.closeHelp()">✕</button>
 
             <h2>❓ دليل استخدام الصفحة</h2>
 
@@ -749,35 +767,22 @@ def render_help_overlay():
                 <li>بعض الأزرار تتطلب صلاحيات معينة حسب مستوى حسابك.</li>
             </ul>
 
-            <button class="help-footer-btn"
-                    onclick="document.getElementById('help-overlay-bg').classList.remove('open')">
+            <button class="help-footer-btn" onclick="window.closeHelp()">
                 ✅ فهمت، إغلاق
             </button>
         </div>
     </div>
-
-    <script>
-        // إغلاق عند الضغط على الخلفية المعتمة
-        (function() {
-            var bg = document.getElementById('help-overlay-bg');
-            if (bg) {
-                bg.addEventListener('click', function(e) {
-                    if (e.target === bg) bg.classList.remove('open');
-                });
-            }
-            document.addEventListener('keydown', function(e) {
-                if (e.key === 'Escape') {
-                    var b = document.getElementById('help-overlay-bg');
-                    if (b) b.classList.remove('open');
-                }
-            });
-        })();
-    </script>
     """, unsafe_allow_html=True)
 
 
 # ═══════════════════════════════════════════════════════════
-# 🎯 العنوان + الأزرار العلوية (العودة للرئيسية + المساعدة)
+# ❓ استدعاء نافذة المساعدة أولاً (قبل الأزرار)
+# ═══════════════════════════════════════════════════════════
+render_help_overlay()
+
+
+# ═══════════════════════════════════════════════════════════
+# 🎯 العنوان + الأزرار العلوية
 # ═══════════════════════════════════════════════════════════
 col_title, col_btns = st.columns([3, 1.4])
 
@@ -794,17 +799,14 @@ with col_btns:
         if st.button("🏠 العودة للرئيسية", use_container_width=True, type="primary", key="back_top"):
             st.switch_page("app_main.py")
     with btn_col2:
-        # زر المساعدة عبر HTML/JS مباشرة - بدون أي تأثير على session_state
+        # زر المساعدة - يستدعي window.openHelp() المعرّفة أعلاه
         st.markdown("""
         <div class="help-top-btn"
-             onclick="document.getElementById('help-overlay-bg').classList.add('open')"
+             onclick="window.openHelp()"
              title="دليل استخدام الصفحة">
             ❓ مساعدة
         </div>
         """, unsafe_allow_html=True)
-
-# ❓ عرض نافذة المساعدة مرة واحدة فقط (تعمل بجانب المتصفح)
-render_help_overlay()
 
 
 # ═══════════════════════════════════════════════════════════
