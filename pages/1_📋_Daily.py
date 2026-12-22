@@ -558,240 +558,109 @@ def render_tank_stats(df):
 
 
 # ═══════════════════════════════════════════════════════════
-# ❓ نافذة المساعدة (Overlay) - الحل المضمون بـ components.html
+# ❓ نافذة المساعدة باستخدام st.popover (بدون JS - مضمونة 100%)
 # ═══════════════════════════════════════════════════════════
-def render_help_overlay():
-    """
-    نافذة مساعدة تعمل بـ HTML/CSS/JS خالص.
-    - CSS و HTML النافذة تُعرض عبر st.markdown.
-    - تعريف دوال JS يتم عبر components.html لأن st.markdown يفلتر <script>.
-    """
-    # 1) CSS النافذة
+def render_help_popover():
+    """زر مساعدة بنافذة منبثقة رسمية من Streamlit - تعمل بضغطة واحدة."""
+    
+    # تنسيقات CSS لتحسين مظهر النافذة المنبثقة
     st.markdown("""
     <style>
-        .help-overlay-bg {
-            display: none;
-            position: fixed;
-            inset: 0;
-            background: rgba(0, 0, 0, 0.65);
-            z-index: 999999;
-            justify-content: center;
-            align-items: center;
-            padding: 20px;
+        /* تنسيق زر المساعدة */
+        div[data-testid="stPopover"] > div > button {
+            background: #FFFFFF !important;
+            border: 2px solid #4A90D9 !important;
+            color: #1A5276 !important;
+            font-weight: bold !important;
+            font-family: Arial, sans-serif !important;
+            border-radius: 8px !important;
+            box-shadow: 0 2px 8px rgba(74,144,217,0.25) !important;
+            width: 100% !important;
         }
-        .help-overlay-bg.open { display: flex; }
-
-        .help-overlay-box {
-            background: linear-gradient(135deg, #0B1E3F 0%, #163A6B 100%);
-            border: 2px solid #4A90D9;
-            border-radius: 18px;
-            max-width: 850px;
-            width: 100%;
-            max-height: 85vh;
-            overflow-y: auto;
-            padding: 30px 35px;
-            direction: rtl;
-            text-align: right;
-            font-family: Arial, sans-serif;
-            box-shadow: 0 0 60px rgba(74, 144, 217, 0.5);
-            position: relative;
-            color: #E8F4FD;
+        div[data-testid="stPopover"] > div > button:hover {
+            background: #4A90D9 !important;
+            color: #FFFFFF !important;
         }
-        .help-overlay-box h2 {
-            color: #F9CA24;
-            font-size: 26px;
-            margin: 0 0 20px 0;
-            border-bottom: 2px solid #4A90D9;
-            padding-bottom: 12px;
+        
+        /* تنسيق محتوى النافذة المنبثقة (الخلفية الداكنة) */
+        div[data-testid="stPopoverBody"] {
+            background: linear-gradient(135deg, #0B1E3F 0%, #163A6B 100%) !important;
+            border: 2px solid #4A90D9 !important;
+            border-radius: 14px !important;
+            padding: 25px !important;
+            direction: rtl !important;
+            text-align: right !important;
+            font-family: Arial, sans-serif !important;
+            box-shadow: 0 0 40px rgba(74,144,217,0.5) !important;
+            max-width: 600px !important;
         }
-        .help-overlay-box h3 {
-            color: #F9CA24;
-            font-size: 19px;
-            margin: 22px 0 8px 0;
-            border-bottom: 1px solid #4A90D9;
-            padding-bottom: 6px;
+        div[data-testid="stPopoverBody"] * {
+            color: #E8F4FD !important;
+            font-family: Arial, sans-serif !important;
         }
-        .help-overlay-box ul {
-            list-style: none;
-            padding-right: 0;
-            margin: 8px 0;
+        div[data-testid="stPopoverBody"] h1,
+        div[data-testid="stPopoverBody"] h2,
+        div[data-testid="stPopoverBody"] h3 {
+            color: #F9CA24 !important;
+            border-bottom: 1px solid #4A90D9 !important;
+            padding-bottom: 6px !important;
         }
-        .help-overlay-box ul li {
-            color: #E8F4FD;
-            font-size: 16px;
-            line-height: 2;
-            padding-right: 22px;
-            position: relative;
+        div[data-testid="stPopoverBody"] strong,
+        div[data-testid="stPopoverBody"] b {
+            color: #AFFF00 !important;
         }
-        .help-overlay-box ul li::before {
-            content: "•";
-            color: #F9CA24;
-            font-weight: bold;
-            position: absolute;
-            right: 0;
-            font-size: 20px;
+        div[data-testid="stPopoverBody"] code {
+            color: #AFFF00 !important;
+            background: rgba(0,0,0,0.4) !important;
+            padding: 2px 6px !important;
+            border-radius: 4px !important;
         }
-        .help-overlay-box b, .help-overlay-box strong { color: #AFFF00; }
-        .help-overlay-box code {
-            color: #AFFF00;
-            background: rgba(0, 0, 0, 0.4);
-            padding: 2px 8px;
-            border-radius: 4px;
-            font-size: 14px;
-        }
-
-        .help-close-btn {
-            position: absolute;
-            top: 15px;
-            left: 20px;
-            background: #FF6B6B;
-            color: #FFFFFF;
-            border: none;
-            width: 38px;
-            height: 38px;
-            border-radius: 50%;
-            font-size: 20px;
-            font-weight: bold;
-            cursor: pointer;
-            box-shadow: 0 4px 12px rgba(255, 107, 107, 0.5);
-            transition: transform 0.2s;
-        }
-        .help-close-btn:hover { transform: scale(1.15); }
-
-        .help-footer-btn {
-            display: block;
-            margin: 25px auto 0 auto;
-            padding: 12px 40px;
-            background: linear-gradient(135deg, #AFFF00 0%, #4A90D9 100%);
-            color: #0B1E3F;
-            font-weight: bold;
-            font-size: 16px;
-            border: none;
-            border-radius: 10px;
-            cursor: pointer;
-            box-shadow: 0 4px 15px rgba(175, 255, 0, 0.4);
-            transition: transform 0.2s;
-        }
-        .help-footer-btn:hover { transform: scale(1.05); }
-
-        .help-top-btn {
-            cursor: pointer;
-            background: #FFFFFF;
-            border: 2px solid #4A90D9;
-            border-radius: 8px;
-            text-align: center;
-            padding: 12px;
-            font-weight: bold;
-            color: #1A5276;
-            font-family: Arial, sans-serif;
-            box-shadow: 0 2px 8px rgba(74, 144, 217, 0.25);
-            transition: all 0.2s;
-            user-select: none;
-        }
-        .help-top-btn:hover {
-            background: #4A90D9;
-            color: #FFFFFF;
-            transform: scale(1.03);
+        div[data-testid="stPopoverBody"] li {
+            font-size: 15px !important;
+            line-height: 1.9 !important;
+            color: #E8F4FD !important;
         }
     </style>
     """, unsafe_allow_html=True)
+    
+    # زر المساعدة مع النافذة المنبثقة
+    with st.popover("❓ مساعدة", use_container_width=True):
+        st.markdown("## ❓ دليل استخدام الصفحة")
+        
+        st.markdown("""
+        ### 📋 التقرير اليومي
+        - يتم جلب التقرير تلقائياً من ملف `Daily_rep.pdf` وتحويله إلى صورة.
+        - استخدم زر **🔄 إعادة توليد التقرير** لتحديث الصورة يدوياً.
+        - استخدم شريط **🔍 حجم العرض** لتكبير/تصغير الصورة.
+        - يمكنك تحميل الصورة بصيغة PNG عبر زر **🖼️ تحميل الصورة**.
 
-    # 2) تعريف دوال JS عبر components.html (لأن st.markdown يفلتر <script>)
-    components.html("""
-    <script>
-        try {
-            var parentWin = window.parent;
-            parentWin.openHelp = function() {
-                var bg = parentWin.document.getElementById('help-overlay-bg');
-                if (bg) bg.classList.add('open');
-            };
-            parentWin.closeHelp = function() {
-                var bg = parentWin.document.getElementById('help-overlay-bg');
-                if (bg) bg.classList.remove('open');
-            };
-            setTimeout(function() {
-                var bg = parentWin.document.getElementById('help-overlay-bg');
-                if (bg) {
-                    bg.addEventListener('click', function(e) {
-                        if (e.target === bg) bg.classList.remove('open');
-                    });
-                }
-                parentWin.document.addEventListener('keydown', function(e) {
-                    if (e.key === 'Escape') {
-                        var b = parentWin.document.getElementById('help-overlay-bg');
-                        if (b) b.classList.remove('open');
-                    }
-                });
-            }, 300);
-        } catch(err) {
-            console.error('Help script error:', err);
-        }
-    </script>
-    """, height=0)
+        ### 📊 قراءات الخطوط
+        - **🎨 نوع الرسم:** اختر بين خطي، خط فقط، أو أعمدة.
+        - **📅 الفترة:** حدد نطاق التاريخ المطلوب عرضه.
+        - **📊 إحصائيات:** فعّل/عطّل عرض بطاقات الإحصائيات السريعة.
+        - **📋 جدول القراءات:** افتح القائمة لعرض الجدول وتحميله CSV/Excel.
 
-    # 3) HTML النافذة المنبثقة (مخفية افتراضياً)
-    st.markdown("""
-    <div class="help-overlay-bg" id="help-overlay-bg">
-        <div class="help-overlay-box">
-            <button class="help-close-btn" onclick="window.closeHelp()">✕</button>
+        ### 📅 المقارنة السنوية (YoY)
+        - اختر الخط من القائمة المنسدلة **🛢️ اختر الخط**.
+        - اختر نوع الرسم (خطي / أعمدة).
+        - يقارن القراءات عبر السنوات على نفس المحور الزمني (يناير → ديسمبر).
+        - يمكنك تحميل جدول الملخص السنوي بصيغة CSV.
 
-            <h2>❓ دليل استخدام الصفحة</h2>
+        ### 📹 الكاميرا المباشرة
+        - تظهر فقط للمستخدمين بصلاحية **مستوى 1**.
+        - يتم تحديث الصورة تلقائياً كل 10-20 ثانية.
+        - في السحابة يتم جلب الصورة من GitHub.
 
-            <h3>📋 التقرير اليومي</h3>
-            <ul>
-                <li>يتم جلب التقرير تلقائياً من ملف <code>Daily_rep.pdf</code> وتحويله إلى صورة.</li>
-                <li>استخدم زر <b>🔄 إعادة توليد التقرير</b> لتحديث الصورة يدوياً.</li>
-                <li>استخدم شريط <b>🔍 حجم العرض</b> لتكبير/تصغير الصورة.</li>
-                <li>يمكنك تحميل الصورة بصيغة PNG عبر زر <b>🖼️ تحميل الصورة</b>.</li>
-            </ul>
-
-            <h3>📊 قراءات الخطوط</h3>
-            <ul>
-                <li><b>🎨 نوع الرسم:</b> اختر بين خطي، خط فقط، أو أعمدة.</li>
-                <li><b>📅 الفترة:</b> حدد نطاق التاريخ المطلوب عرضه.</li>
-                <li><b>📊 إحصائيات:</b> فعّل/عطّل عرض بطاقات الإحصائيات السريعة.</li>
-                <li><b>📋 جدول القراءات:</b> افتح القائمة لعرض الجدول وتحميله CSV/Excel.</li>
-            </ul>
-
-            <h3>📅 المقارنة السنوية (YoY)</h3>
-            <ul>
-                <li>اختر الخط من القائمة المنسدلة <b>🛢️ اختر الخط</b>.</li>
-                <li>اختر نوع الرسم (خطي / أعمدة).</li>
-                <li>يقارن القراءات عبر السنوات على نفس المحور الزمني (يناير → ديسمبر).</li>
-                <li>يمكنك تحميل جدول الملخص السنوي بصيغة CSV.</li>
-            </ul>
-
-            <h3>📹 الكاميرا المباشرة</h3>
-            <ul>
-                <li>تظهر فقط للمستخدمين بصلاحية <b>مستوى 1</b>.</li>
-                <li>يتم تحديث الصورة تلقائياً كل 10-20 ثانية.</li>
-                <li>في السحابة يتم جلب الصورة من GitHub.</li>
-            </ul>
-
-            <h3>💡 نصائح عامة</h3>
-            <ul>
-                <li>استخدم <b>🖱️ عجلة الماوس</b> للتكبير/التصغير على الرسوم البيانية.</li>
-                <li>اسحب الرسم البياني <b>بالماوس</b> للتنقل أفقياً.</li>
-                <li>زر <b>📷</b> في شريط الأدوات يحفظ الرسم كصورة PNG.</li>
-                <li>بعض الأزرار تتطلب صلاحيات معينة حسب مستوى حسابك.</li>
-            </ul>
-
-            <button class="help-footer-btn" onclick="window.closeHelp()">
-                ✅ فهمت، إغلاق
-            </button>
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
+        ### 💡 نصائح عامة
+        - استخدم **🖱️ عجلة الماوس** للتكبير/التصغير على الرسوم البيانية.
+        - اسحب الرسم البياني **بالماوس** للتنقل أفقياً.
+        - زر **📷** في شريط الأدوات يحفظ الرسم كصورة PNG.
+        - بعض الأزرار تتطلب صلاحيات معينة حسب مستوى حسابك.
+        """)
 
 
 # ═══════════════════════════════════════════════════════════
-# ❓ استدعاء نافذة المساعدة أولاً (قبل الأزرار)
-# ═══════════════════════════════════════════════════════════
-render_help_overlay()
-
-
-# ═══════════════════════════════════════════════════════════
-# 🎯 العنوان + الأزرار العلوية
+# 🎯 العنوان + الأزرار العلوية (العودة + المساعدة)
 # ═══════════════════════════════════════════════════════════
 col_title, col_btns = st.columns([3, 1.4])
 
@@ -808,14 +677,7 @@ with col_btns:
         if st.button("🏠 العودة للرئيسية", use_container_width=True, type="primary", key="back_top"):
             st.switch_page("app_main.py")
     with btn_col2:
-        st.markdown("""
-        <div class="help-top-btn"
-             onclick="window.openHelp()"
-             title="دليل استخدام الصفحة">
-            ❓ مساعدة
-        </div>
-        """, unsafe_allow_html=True)
-
+        render_help_popover()
 
 # ═══════════════════════════════════════════════════════════
 # 🎯 بناء التبويبات بناءً على الصلاحيات
