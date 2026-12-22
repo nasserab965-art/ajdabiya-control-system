@@ -557,85 +557,137 @@ def render_tank_stats(df):
 
             st.markdown("</div>", unsafe_allow_html=True)
 
-# ═══════════════════════════════════════════════════════════
-# ❓ دالة نافذة المساعدة (دليل الاستخدام)
-# ═══════════════════════════════════════════════════════════
-def show_help_content():
-    """محتوى دليل الاستخدام (يُستخدم داخل نافذة أو expander)"""
-    st.markdown("""
-    <div style="direction: rtl; text-align: right; font-family: Arial, sans-serif; line-height: 1.9;">
-    
-    <h3 style="color: #F9CA24; border-bottom: 2px solid #4A90D9; padding-bottom: 8px;">
-        📋 التقرير اليومي
-    </h3>
-    <ul style="color: #E8F4FD; font-size: 16px;">
-        <li>يتم جلب التقرير تلقائياً من ملف <code>Daily_rep.pdf</code> وتحويله إلى صورة.</li>
-        <li>استخدم زر <b>🔄 إعادة توليد التقرير</b> لتحديث الصورة يدوياً.</li>
-        <li>استخدم شريط <b>🔍 حجم العرض</b> لتكبير/تصغير الصورة.</li>
-        <li>يمكنك تحميل الصورة بصيغة PNG عبر زر <b>🖼️ تحميل الصورة</b>.</li>
-    </ul>
-    
-    <h3 style="color: #F9CA24; border-bottom: 2px solid #4A90D9; padding-bottom: 8px; margin-top: 25px;">
-        📊 قراءات الخطوط
-    </h3>
-    <ul style="color: #E8F4FD; font-size: 16px;">
-        <li><b>🎨 نوع الرسم:</b> اختر بين خطي، خط فقط، أو أعمدة.</li>
-        <li><b>📅 الفترة:</b> حدد نطاق التاريخ المطلوب عرضه.</li>
-        <li><b>📊 إحصائيات:</b> فعّل/عطّل عرض بطاقات الإحصائيات السريعة.</li>
-        <li><b>📋 جدول القراءات:</b> افتح القائمة لعرض الجدول وتحميله CSV/Excel.</li>
-    </ul>
-    
-    <h3 style="color: #F9CA24; border-bottom: 2px solid #4A90D9; padding-bottom: 8px; margin-top: 25px;">
-        📅 المقارنة السنوية (YoY)
-    </h3>
-    <ul style="color: #E8F4FD; font-size: 16px;">
-        <li>اختر الخط من القائمة المنسدلة <b>🛢️ اختر الخط</b>.</li>
-        <li>اختر نوع الرسم (خطي / أعمدة).</li>
-        <li>يقارن القراءات عبر السنوات على نفس المحور الزمني (يناير → ديسمبر).</li>
-        <li>يمكنك تحميل جدول الملخص السنوي بصيغة CSV.</li>
-    </ul>
-    
-    <h3 style="color: #F9CA24; border-bottom: 2px solid #4A90D9; padding-bottom: 8px; margin-top: 25px;">
-        📹 الكاميرا المباشرة
-    </h3>
-    <ul style="color: #E8F4FD; font-size: 16px;">
-        <li>تظهر فقط للمستخدمين بصلاحية <b>مستوى 1</b>.</li>
-        <li>يتم تحديث الصورة تلقائياً كل 10-20 ثانية.</li>
-        <li>في السحابة يتم جلب الصورة من GitHub.</li>
-    </ul>
-    
-    <h3 style="color: #F9CA24; border-bottom: 2px solid #4A90D9; padding-bottom: 8px; margin-top: 25px;">
-        💡 نصائح عامة
-    </h3>
-    <ul style="color: #E8F4FD; font-size: 16px;">
-        <li>استخدم <b>🖱️ عجلة الماوس</b> للتكبير/التصغير على الرسوم البيانية.</li>
-        <li>اسحب الرسم البياني <b>بالماوس</b> للتنقل أفقياً.</li>
-        <li>زر <b>📷</b> في شريط الأدوات يحفظ الرسم كصورة PNG.</li>
-        <li>بعض الأزرار تتطلب صلاحيات معينة حسب مستوى حسابك.</li>
-    </ul>
-    
-    </div>
-    """, unsafe_allow_html=True)
-
-
 def show_help_modal():
-    """عرض نافذة المساعدة (يدعم st.dialog إن وُجد، وإلا يستخدم expander)"""
+    """عرض نافذة منبثقة بدليل استخدام الصفحة (يدعم st.dialog إن وُجد)"""
     if hasattr(st, "dialog"):
         @st.dialog("❓ دليل استخدام الصفحة", width="large")
         def _help_dialog():
-            show_help_content()
-            if st.button("✅ فهمت، إغلاق", use_container_width=True, type="primary", key="help_close_btn"):
-                st.session_state.show_help_modal = False
-                st.rerun()
-        _help_dialog()
-    else:
-        # بديل للإصدارات القديمة من Streamlit
-        with st.expander("❓ دليل استخدام الصفحة", expanded=True):
-            show_help_content()
+            # 🎨 تلوين خلفية النافذة بالداكن ليظهر النص الفاتح بوضوح
+            st.markdown("""
+            <style>
+                div[role="dialog"] {
+                    background-color: #0B1E3F !important;
+                    border: 2px solid #4A90D9 !important;
+                    border-radius: 16px !important;
+                    box-shadow: 0 0 40px rgba(74,144,217,0.5) !important;
+                }
+                div[role="dialog"] h2,
+                div[role="dialog"] h3 {
+                    color: #F9CA24 !important;
+                }
+                div[role="dialog"] p,
+                div[role="dialog"] li,
+                div[role="dialog"] ul {
+                    color: #E8F4FD !important;
+                    font-family: Arial, sans-serif !important;
+                    font-size: 16px !important;
+                    line-height: 1.9 !important;
+                }
+                div[role="dialog"] code {
+                    color: #AFFF00 !important;
+                    background: rgba(0,0,0,0.35) !important;
+                    padding: 2px 6px !important;
+                    border-radius: 4px !important;
+                }
+                div[role="dialog"] b, div[role="dialog"] strong {
+                    color: #FFFFFF !important;
+                }
+            </style>
+            """, unsafe_allow_html=True)
+
+            st.markdown("""
+            <div style="direction: rtl; text-align: right; font-family: Arial, sans-serif; line-height: 1.9;">
+                <h3 style="color: #F9CA24; border-bottom: 2px solid #4A90D9; padding-bottom: 8px;">📋 التقرير اليومي</h3>
+                <ul style="color: #E8F4FD; font-size: 15px;">
+                    <li>يتم جلب التقرير تلقائياً من ملف <code>Daily_rep.pdf</code> وتحويله إلى صورة.</li>
+                    <li>استخدم زر <b>🔄 إعادة توليد التقرير</b> لتحديث الصورة يدوياً.</li>
+                    <li>استخدم شريط <b>🔍 حجم العرض</b> لتكبير/تصغير الصورة.</li>
+                    <li>يمكنك تحميل الصورة بصيغة PNG عبر زر <b>🖼️ تحميل الصورة</b>.</li>
+                </ul>
+
+                <h3 style="color: #F9CA24; border-bottom: 2px solid #4A90D9; padding-bottom: 8px; margin-top: 20px;">📊 قراءات الخطوط</h3>
+                <ul style="color: #E8F4FD; font-size: 15px;">
+                    <li><b>🎨 نوع الرسم:</b> اختر بين خطي، خط فقط، أو أعمدة.</li>
+                    <li><b>📅 الفترة:</b> حدد نطاق التاريخ المطلوب عرضه.</li>
+                    <li><b>📊 إحصائيات:</b> فعّل/عطّل عرض بطاقات الإحصائيات السريعة.</li>
+                    <li><b>📋 جدول القراءات:</b> افتح القائمة لعرض الجدول وتحميله CSV/Excel.</li>
+                </ul>
+
+                <h3 style="color: #F9CA24; border-bottom: 2px solid #4A90D9; padding-bottom: 8px; margin-top: 20px;">📅 المقارنة السنوية (YoY)</h3>
+                <ul style="color: #E8F4FD; font-size: 15px;">
+                    <li>اختر الخط من القائمة المنسدلة <b>🛢️ اختر الخط</b>.</li>
+                    <li>اختر نوع الرسم (خطي / أعمدة).</li>
+                    <li>يقارن القراءات عبر السنوات على نفس المحور الزمني (يناير → ديسمبر).</li>
+                    <li>يمكنك تحميل جدول الملخص السنوي بصيغة CSV.</li>
+                </ul>
+
+                <h3 style="color: #F9CA24; border-bottom: 2px solid #4A90D9; padding-bottom: 8px; margin-top: 20px;">📹 الكاميرا المباشرة</h3>
+                <ul style="color: #E8F4FD; font-size: 15px;">
+                    <li>تظهر فقط للمستخدمين بصلاحية <b>مستوى 1</b>.</li>
+                    <li>يتم تحديث الصورة تلقائياً كل 10-20 ثانية.</li>
+                    <li>في السحابة يتم جلب الصورة من GitHub.</li>
+                </ul>
+
+                <h3 style="color: #F9CA24; border-bottom: 2px solid #4A90D9; padding-bottom: 8px; margin-top: 20px;">💡 نصائح عامة</h3>
+                <ul style="color: #E8F4FD; font-size: 15px;">
+                    <li>استخدم <b>🖱️ عجلة الماوس</b> للتكبير/التصغير على الرسوم البيانية.</li>
+                    <li>اسحب الرسم البياني <b>بالماوس</b> للتنقل أفقياً.</li>
+                    <li>زر <b>📷</b> في شريط الأدوات يحفظ الرسم كصورة PNG.</li>
+                    <li>بعض الأزرار تتطلب صلاحيات معينة حسب مستوى حسابك.</li>
+                </ul>
+            </div>
+            """, unsafe_allow_html=True)
+
             if st.button("✅ فهمت، إغلاق", use_container_width=True, type="primary", key="help_close_btn"):
                 st.session_state.show_help_modal = False
                 st.rerun()
 
+        _help_dialog()
+    else:
+        # بديل في حال كان إصدار Streamlit قديماً
+        with st.expander("❓ دليل استخدام الصفحة", expanded=True):
+            st.markdown("""
+            <div style="direction: rtl; text-align: right; font-family: Arial, sans-serif; line-height: 1.9;">
+                <h3 style="color: #F9CA24;">📋 التقرير اليومي</h3>
+                <ul style="color: #1A5276; font-size: 15px;">
+                    <li>يتم جلب التقرير تلقائياً من ملف <code>Daily_rep.pdf</code> وتحويله إلى صورة.</li>
+                    <li>استخدم زر <b>🔄 إعادة توليد التقرير</b> لتحديث الصورة يدوياً.</li>
+                    <li>استخدم شريط <b>🔍 حجم العرض</b> لتكبير/تصغير الصورة.</li>
+                    <li>يمكنك تحميل الصورة بصيغة PNG عبر زر <b>🖼️ تحميل الصورة</b>.</li>
+                </ul>
+                <h3 style="color: #F9CA24;">📊 قراءات الخطوط</h3>
+                <ul style="color: #1A5276; font-size: 15px;">
+                    <li><b>🎨 نوع الرسم:</b> اختر بين خطي، خط فقط، أو أعمدة.</li>
+                    <li><b>📅 الفترة:</b> حدد نطاق التاريخ المطلوب عرضه.</li>
+                    <li><b>📊 إحصائيات:</b> فعّل/عطّل عرض بطاقات الإحصائيات السريعة.</li>
+                    <li><b>📋 جدول القراءات:</b> افتح القائمة لعرض الجدول وتحميله CSV/Excel.</li>
+                </ul>
+                <h3 style="color: #F9CA24;">📅 المقارنة السنوية (YoY)</h3>
+                <ul style="color: #1A5276; font-size: 15px;">
+                    <li>اختر الخط من القائمة المنسدلة <b>🛢️ اختر الخط</b>.</li>
+                    <li>اختر نوع الرسم (خطي / أعمدة).</li>
+                    <li>يقارن القراءات عبر السنوات على نفس المحور الزمني (يناير → ديسمبر).</li>
+                    <li>يمكنك تحميل جدول الملخص السنوي بصيغة CSV.</li>
+                </ul>
+                <h3 style="color: #F9CA24;">📹 الكاميرا المباشرة</h3>
+                <ul style="color: #1A5276; font-size: 15px;">
+                    <li>تظهر فقط للمستخدمين بصلاحية <b>مستوى 1</b>.</li>
+                    <li>يتم تحديث الصورة تلقائياً كل 10-20 ثانية.</li>
+                    <li>في السحابة يتم جلب الصورة من GitHub.</li>
+                </ul>
+                <h3 style="color: #F9CA24;">💡 نصائح عامة</h3>
+                <ul style="color: #1A5276; font-size: 15px;">
+                    <li>استخدم <b>🖱️ عجلة الماوس</b> للتكبير/التصغير على الرسوم البيانية.</li>
+                    <li>اسحب الرسم البياني <b>بالماوس</b> للتنقل أفقياً.</li>
+                    <li>زر <b>📷</b> في شريط الأدوات يحفظ الرسم كصورة PNG.</li>
+                    <li>بعض الأزرار تتطلب صلاحيات معينة حسب مستوى حسابك.</li>
+                </ul>
+            </div>
+            """, unsafe_allow_html=True)
+
+            if st.button("✅ فهمت، إغلاق", use_container_width=True, type="primary", key="help_close_btn_alt"):
+                st.session_state.show_help_modal = False
+                st.rerun()
 
 # ═══════════════════════════════════════════════════════════
 # 🎯 العنوان + الأزرار العلوية (عودة + مساعدة)
