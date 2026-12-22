@@ -2,6 +2,7 @@
 الصفحة 2: أرشيف القراءات 2030 → 2025
 + إحصائيات ملخصة + تصفية + اكتمال بيانات + مقارنة موحّدة (Overlay)
 + إطار جمالي حول الصفحة
++ ❓ نافذة مساعدة (st.popover)
 """
 import streamlit as st
 import os
@@ -30,13 +31,139 @@ from shared import check_login, apply_common_css, back_to_home_button, load_tabl
 
 st.set_page_config(page_title="أرشيف القراءات", page_icon="📈", layout="wide")
 
+apply_common_css()
+
 # ═══════════════════════════════════════════════════════════
-# 🏠 زر العودة للرئيسية (أعلى الصفحة)
+# ❓ نافذة المساعدة باستخدام st.popover (بدون JS - مضمونة 100%)
 # ═══════════════════════════════════════════════════════════
-col1, col2, col3 = st.columns([1, 2, 1])
-with col3:
-    if st.button("🏠 العودة للرئيسية", use_container_width=True, type="primary", key="back_top"):
-        st.switch_page("app_main.py")
+def render_help_popover():
+    """زر مساعدة بنافذة منبثقة رسمية من Streamlit تعمل بضغطة واحدة."""
+
+    st.markdown("""
+    <style>
+        div[data-testid="stPopover"] > div > button {
+            background: #FFFFFF !important;
+            border: 2px solid #4A90D9 !important;
+            color: #1A5276 !important;
+            font-weight: bold !important;
+            font-family: Arial, sans-serif !important;
+            border-radius: 8px !important;
+            box-shadow: 0 2px 8px rgba(74,144,217,0.25) !important;
+            width: 100% !important;
+        }
+        div[data-testid="stPopover"] > div > button:hover {
+            background: #4A90D9 !important;
+            color: #FFFFFF !important;
+        }
+        div[data-testid="stPopoverBody"] {
+            background: linear-gradient(135deg, #0B1E3F 0%, #163A6B 100%) !important;
+            border: 2px solid #4A90D9 !important;
+            border-radius: 14px !important;
+            padding: 25px !important;
+            direction: rtl !important;
+            text-align: right !important;
+            font-family: Arial, sans-serif !important;
+            box-shadow: 0 0 40px rgba(74,144,217,0.5) !important;
+            max-width: 650px !important;
+        }
+        div[data-testid="stPopoverBody"] * {
+            color: #E8F4FD !important;
+            font-family: Arial, sans-serif !important;
+        }
+        div[data-testid="stPopoverBody"] h1,
+        div[data-testid="stPopoverBody"] h2,
+        div[data-testid="stPopoverBody"] h3 {
+            color: #F9CA24 !important;
+            border-bottom: 1px solid #4A90D9 !important;
+            padding-bottom: 6px !important;
+        }
+        div[data-testid="stPopoverBody"] strong,
+        div[data-testid="stPopoverBody"] b {
+            color: #AFFF00 !important;
+        }
+        div[data-testid="stPopoverBody"] code {
+            color: #AFFF00 !important;
+            background: rgba(0,0,0,0.4) !important;
+            padding: 2px 6px !important;
+            border-radius: 4px !important;
+        }
+        div[data-testid="stPopoverBody"] li {
+            font-size: 15px !important;
+            line-height: 1.9 !important;
+            color: #E8F4FD !important;
+        }
+    </style>
+    """, unsafe_allow_html=True)
+
+    with st.popover("❓ مساعدة", use_container_width=True):
+        st.markdown("## ❓ دليل استخدام صفحة الأرشيف")
+
+        st.markdown("""
+### ⚙️ الشريط الجانبي — إدارة البيانات
+- **🔄 تحديث البيانات من الإكسل:** يقرأ ملف `mainjob.xlsx` ويحوّل كل شيت إلى جدول في قاعدة البيانات حسب السنة (`main_job` لسنة 2025، `main_job_YYYY` للسنوات الأخرى).
+- **🔍 فحص قاعدة البيانات (2027):** يتأكد من وجود جدول 2027 ويعرض عدد صفوفه وأسماء أعمدته.
+- بعد كل تحديث يتم مسح الكاش وإعادة تشغيل الصفحة تلقائياً.
+
+### 📌 اختيار الأعمدة (أعلى الصفحة)
+- **📌 العمود المحوري (X):** عادةً يكون عمود التاريخ (مثل "اليوم").
+- **📊 الأعمدة المراد عرضها (Y):** اختر الأعمدة الرقمية التي تريد رسمها. يمكن اختيار أكثر من عمود.
+
+### 🎛️ خيارات العرض والتحليل (قائمة قابلة للفتح)
+- **طريقة العرض:**
+  - **📊 منفصل:** رسم بياني مستقل لكل سنة مع بطاقات اكتمال.
+  - **🔗 مقارنة موحّدة (Overlay):** كل السنوات على نفس الرسم البياني بألوان مختلفة.
+- **📅 الشهر:** تصفية البيانات لشهر محدد (1–12).
+- **🍂 الفصل:** تصفية حسب الفصل (الربيع، الصيف، الخريف، الشتاء).
+
+### 👁️ اختيار الأعوام
+- تظهر مربعات اختيار لكل سنة متوفرة مع عدد الصفوف.
+- افتراضياً يتم تحديد السنة الحالية إن وُجدت، أو أعلى سنة متاحة.
+- يمكنك تحديد أكثر من سنة لعرضها ومقارنتها.
+
+### 📊 ملخص إحصائيات السنوات
+- جدول يعرض لكل سنة:
+  - **صفوف:** عدد الصفوف في الجدول.
+  - **أيام مسجلة / اكتمال %:** كم يوماً من أيام السنة لديه قراءة، ونسبتها المئوية (مع تلوين: أخضر ≥ 95%، أصفر ≥ 80%، أحمر < 80%).
+  - **متوسط وإجمالي** لأول ثلاثة أعمدة رقمية مختارة.
+  - **تغير الصفوف %:** نسبة التغير عن السنة السابقة.
+- تحذير تلقائي إذا كانت هناك سنة باكتمال أقل من 80%.
+
+### ⚙️ إعدادات توضيح المحاور
+- **عنوان محور X / Y:** تخصيص العناوين الظاهرة على المحاور.
+- **نطاق المحور Y:** تحديد حد أدنى وحد أعلى يدوياً.
+- **أحجام الخطوط:** التحكم بحجم أرقام المحاور وعناوينها.
+- **إظهار الشبكة:** تفعيل/تعطيل خطوط الشبكة.
+
+### 📈 الرسوم البيانية
+- **في الوضع المنفصل:** رسم لكل سنة مع تعبئة تحت المنحنى (Spline).
+- **في وضع Overlay:** كل السنوات معاً بألوان مميزة وخطوط منقطة للتمييز.
+- يمكن التكبير/التصغير بعجلة الماوس، والتنقل بالسحب.
+- زر **📷** في شريط الأدوات يحفظ الرسم كصورة PNG.
+
+### 📋 جدول القراءات المختارة (قائمة قابلة للفتح)
+- جدول منفصل لكل سنة بالأعمدة المختارة.
+- **⬇️ تحميل CSV:** لسنة واحدة (الأولى في القائمة).
+- **⬇️ تحميل Excel:** كل السنوات في ملف واحد بعدة أوراق.
+
+### 💡 نصائح عامة
+- إذا لم تظهر بيانات، اضغط **🔄 تحديث البيانات من الإكسل** أولاً من الشريط الجانبي.
+- إذا كانت رسالة "لا توجد بيانات في الفترة المحددة"، جرّب تغيير الشهر أو الفصل إلى "الكل".
+- تأكد من أن أعمدة Y رقمية (إذا كان عمود نصياً فلن يظهر في القائمة).
+- يمكنك حفظ الرسم كصورة PNG عبر زر الكاميرا في شريط الأدوات.
+        """)
+
+
+# ═══════════════════════════════════════════════════════════
+# 🏠 زر العودة للرئيسية + ❓ المساعدة (أعلى الصفحة)
+# ═══════════════════════════════════════════════════════════
+col1, col2, col_btns = st.columns([1, 2, 1.4])
+with col_btns:
+    btn_col1, btn_col2 = st.columns([2.4, 1])
+    with btn_col1:
+        if st.button("🏠 العودة للرئيسية", use_container_width=True, type="primary", key="back_top"):
+            st.switch_page("app_main.py")
+    with btn_col2:
+        render_help_popover()
 
 st.markdown("---")
 
@@ -46,7 +173,6 @@ if not st.session_state.get('logged_in', False):
         st.switch_page("app_main.py")
     st.stop()
 
-apply_common_css()
 st.title("📈 أرشيف القراءات 2030 → 2025 م")
 
 st.markdown("""
