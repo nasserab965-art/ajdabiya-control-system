@@ -134,12 +134,128 @@ GLOBAL_BUTTON_CSS = """
 st.markdown(GLOBAL_BUTTON_CSS, unsafe_allow_html=True)
 
 # ═══════════════════════════════════════════════════════════
-# 🏠 زر العودة للرئيسية (أعلى الصفحة)
+# ❓ نافذة المساعدة باستخدام st.popover (بدون JS - مضمونة 100%)
 # ═══════════════════════════════════════════════════════════
-col1, col2, col3 = st.columns([1, 2, 1])
-with col3:
-    if st.button("🏠 العودة للرئيسية", width="stretch", type="primary", key="back_top"):
-        st.switch_page("app_main.py")
+def render_help_popover():
+    """زر مساعدة بنافذة منبثقة رسمية من Streamlit تعمل بضغطة واحدة."""
+
+    st.markdown("""
+    <style>
+        div[data-testid="stPopover"] > div > button {
+            background: #FFFFFF !important;
+            border: 2px solid #4A90D9 !important;
+            color: #1A5276 !important;
+            font-weight: bold !important;
+            font-family: Arial, sans-serif !important;
+            border-radius: 8px !important;
+            box-shadow: 0 2px 8px rgba(74,144,217,0.25) !important;
+            width: 100% !important;
+            min-height: 55px !important;
+            font-size: 20px !important;
+        }
+        div[data-testid="stPopover"] > div > button:hover {
+            background: #4A90D9 !important;
+            color: #FFFFFF !important;
+        }
+        div[data-testid="stPopoverBody"] {
+            background: linear-gradient(135deg, #0B1E3F 0%, #163A6B 100%) !important;
+            border: 2px solid #4A90D9 !important;
+            border-radius: 14px !important;
+            padding: 25px !important;
+            direction: rtl !important;
+            text-align: right !important;
+            font-family: Arial, sans-serif !important;
+            box-shadow: 0 0 40px rgba(74,144,217,0.5) !important;
+            max-width: 650px !important;
+        }
+        div[data-testid="stPopoverBody"] * {
+            color: #E8F4FD !important;
+            font-family: Arial, sans-serif !important;
+        }
+        div[data-testid="stPopoverBody"] h1,
+        div[data-testid="stPopoverBody"] h2,
+        div[data-testid="stPopoverBody"] h3 {
+            color: #F9CA24 !important;
+            border-bottom: 1px solid #4A90D9 !important;
+            padding-bottom: 6px !important;
+        }
+        div[data-testid="stPopoverBody"] strong,
+        div[data-testid="stPopoverBody"] b {
+            color: #AFFF00 !important;
+        }
+        div[data-testid="stPopoverBody"] code {
+            color: #AFFF00 !important;
+            background: rgba(0,0,0,0.4) !important;
+            padding: 2px 6px !important;
+            border-radius: 4px !important;
+        }
+        div[data-testid="stPopoverBody"] li {
+            font-size: 15px !important;
+            line-height: 1.9 !important;
+            color: #E8F4FD !important;
+        }
+    </style>
+    """, unsafe_allow_html=True)
+
+    with st.popover("❓ مساعدة", use_container_width=True):
+        st.markdown("## ❓ دليل استخدام صفحة الخطوط والمحطات")
+
+        st.markdown("""
+### 1️⃣ الأزرار العلوية
+- **🏠 العودة للرئيسية:** للرجوع إلى الصفحة الرئيسية للمنظومة.
+- **❓ مساعدة:** لفتح هذه النافذة.
+
+### 2️⃣ 📊 بيانات GMRALINES
+- عند فتح الصفحة يتم تحميل البيانات تلقائياً من ملف `GMRALINES.xlsx` (أو `ALLINES.xlsx` كبديل).
+- يظهر عدد الصفوف المحمّلة في شريط أخضر أعلى القسم.
+
+### 3️⃣ 🗺️📊 خرائط الخطوط ورسوم GMRALINES
+لكل خط من الخطوط الأربعة (`SSSA`، `SSAS`، `TBSA`، `TBAB`):
+- **زر 🗺️ عرض [الخط]:** يفتح خريطة تفاعلية كاملة للخط مع:
+  - مسار الخط مرسوم على الخريطة.
+  - علامات بداية (🟢) ونهاية (🔴) الخط.
+  - إمكانية تصفية الأنواع (MH / AV / PW / BO / ...).
+  - خيار إضافة نقاط البداية/النهاية.
+  - تصدير **KML** أو **KMZ** (موصى به لـ Google Earth).
+  - تصدير **Excel** للنقاط.
+  - زر **🌍 فتح Google Earth**.
+  - جدول كامل بالنقاط داخل قائمة قابلة للفتح.
+- **📊 الرسم البياني (GMR):** يعرض قراءات GMRALINES لكل خط:
+  - المحور الأفقي: ثلاث خانات (مثل رقم المحطة - اسم المحطة - النوع).
+  - المحور العمودي: قيمة GMRALINES.
+  - **📋 عرض البيانات:** جدول بالقراءات + زر طباعة.
+  - **📊 عرض مرتب تصاعدياً:** ترتيب القيم من الأقل إلى الأعلى.
+  - **📥 تحميل الرسم HTML:** لحفظ الرسم كملف مستقل.
+- للمستخدم **الزائر (مستوى 5):** الرسم يكون للعرض فقط (بدون أدوات تحكم تفاعلية).
+
+### 4️⃣ 📍 مواقع غرف التحكم (Google Maps)
+- شبكة أزرار ملونة لكل موقع (خزان التجميع والموازنة اجدابيا، خزان سرت النهائي، خزان بنغازي النهائي، حقل آبار السرير، حقل آبار تازربو، ...).
+- عند النقر على أي زر يفتح الموقع مباشرة في Google Maps في تبويب جديد.
+- يظهر تحت كل اسم إحداثيات الموقع (خط العرض، خط الطول).
+
+### 5️⃣ 🖼️ زر الذهاب إلى معرض الصور
+- زر أسفل الصفحة ينقلك مباشرة إلى صفحة **معرض الصور** (`Album`).
+
+### 💡 نصائح عامة
+- استخدم **عجلة الماوس** للتكبير/التصغير على الرسوم البيانية.
+- **اسحب** الرسم البياني أفقياً للتنقل.
+- زر **📷** في شريط الأدوات يحفظ الرسم كصورة PNG.
+- عند فتح خريطة خط، تُخفى عناصر الصفحة الأخرى (ملء الشاشة) ويظهر زر **⬅️ رجوع** أعلى الخريطة.
+- ملف `ALLINES.xlsx` يجب أن يكون بجانب `siggmra_module.py` لتعمل الخرائط.
+        """)
+
+
+# ═══════════════════════════════════════════════════════════
+# 🏠 زر العودة للرئيسية + ❓ المساعدة (أعلى الصفحة)
+# ═══════════════════════════════════════════════════════════
+col1, col2, col_btns = st.columns([1, 2, 1.4])
+with col_btns:
+    btn_col1, btn_col2 = st.columns([2.4, 1])
+    with btn_col1:
+        if st.button("🏠 العودة للرئيسية", use_container_width=True, type="primary", key="back_top"):
+            st.switch_page("app_main.py")
+    with btn_col2:
+        render_help_popover()
 
 st.markdown("---")
 
@@ -606,8 +722,6 @@ if st.session_state.active_line_map is not None:
                         )
 
                     st.markdown("<div style='margin-top: 10px;'></div>", unsafe_allow_html=True)
-
-                    st.markdown("<div style='margin-top: 10px;'></div>", unsafe_allow_html=True)
                     
                     earth_url = "https://earth.google.com/web/"
                     
@@ -757,7 +871,6 @@ else:
 # ═══════════════════════════════════════════════════════════
 st.header("📍 مواقع غرف التحكم - Google Maps")
 
-# تم إضافة الموقع الجديد هنا (يمكنك تغيير الاسم والإحداثيات)
 locations = {
     "خزان التجميع و الموازنة اجدابيا": (30.582070, 20.349818),
     "خزان سرت النهائى": (31.163098, 16.681146),
